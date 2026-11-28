@@ -1,0 +1,14 @@
+{
+ "kid": "77133ebb8f0485e8",
+ "built": "2026-11-28T23:27:43.558Z",
+ "files": {
+  "questions": {
+   "bytes": 273764,
+   "sha256": "49aafbaa4aad9cd3"
+  },
+  "chapters": {
+   "bytes": 76078,
+   "sha256": "29d81f6c355b6a98"
+  }
+ }
+}

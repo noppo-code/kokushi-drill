@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>先生用ページ｜医学系7分野 国試ドリル</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Shippori+Mincho:wght@600;800&display=swap">
+<style>
+/* VOICE: a teacher's grade book — calm, tabular, nothing decorative.
+   IDEA: the class register (出席簿): one ruled row per student, the seven field tabs of the drill as columns.
+   PICTURE: the student table itself, with each field's accuracy shaded like a marked answer sheet.
+   COLOUR and TYPE: the drill's own navy, paper grey and red/blue pens; Shippori Mincho titles, BIZ UDPGothic body.
+   LAYOUT: one column up to 1180px; setup and class codes above, the register below; the table scrolls sideways on phones. */
+:root{
+  --bg:#f1f3f0; --surface:#ffffff; --ink:#17212e; --muted:#5a6673; --line:#d6dbd6; --rule:#e7eae6;
+  --accent:#1f3f7a; --accent-ink:#ffffff; --accent-soft:#e3eaf6;
+  --ok:#1a7a4b; --ok-soft:#e1f2e8; --ng:#c23a2e; --ng-soft:#fbe8e5; --due:#8f5d08; --due-soft:#faefd8;
+  --h0:#fbe8e5; --h1:#faefd8; --h2:#eef3e6; --h3:#e1f2e8;
+  --display:"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;
+  --body:"BIZ UDPGothic","Hiragino Sans","Yu Gothic","Noto Sans JP","Meiryo",sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){
+  --bg:#11161b; --surface:#1a2129; --ink:#e7ecef; --muted:#9aa7b2; --line:#2e3944; --rule:#243039;
+  --accent:#9bbcf5; --accent-ink:#0c1a33; --accent-soft:#1c2c47;
+  --ok:#5fc58f; --ok-soft:#143424; --ng:#f2857a; --ng-soft:#3c1c19; --due:#e3ad52; --due-soft:#392b11;
+  --h0:#3c1c19; --h1:#392b11; --h2:#22301d; --h3:#143424; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#11161b; --surface:#1a2129; --ink:#e7ecef; --muted:#9aa7b2; --line:#2e3944; --rule:#243039;
+  --accent:#9bbcf5; --accent-ink:#0c1a33; --accent-soft:#1c2c47;
+  --ok:#5fc58f; --ok-soft:#143424; --ng:#f2857a; --ng-soft:#3c1c19; --due:#e3ad52; --due-soft:#392b11;
+  --h0:#3c1c19; --h1:#392b11; --h2:#22301d; --h3:#143424; color-scheme:dark }
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 var(--body);overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+.wrap{max-width:1180px;margin:0 auto;padding:24px max(4vw,16px) 64px;display:flex;flex-direction:column;gap:18px}
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 20px;border-bottom:2px solid var(--ink);padding-bottom:12px}
+.top p{margin:0;color:var(--muted);font-size:.85rem;letter-spacing:.04em}
+.top h1{margin:0;font-family:var(--display);font-weight:800;font-size:clamp(1.7rem,4vw,2.4rem);line-height:1.15}
+.who{display:flex;align-items:center;gap:10px;font-size:.88rem;color:var(--muted);flex-wrap:wrap}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.panel h2{margin:0;font-family:var(--display);font-weight:800;font-size:1.25rem}
+.lede{margin:0;color:var(--muted);font-size:.92rem}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grow{flex:1}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 16px;font-weight:700;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;color:var(--ink)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.small{min-height:36px;padding:4px 12px;font-size:.88rem}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.linkbtn{border:0;background:none;padding:4px 2px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;font-size:.88rem}
+input[type=text],input[type=search],select{border:1.5px solid var(--line);border-radius:10px;padding:8px 12px;min-height:44px;font-size:1rem;background:var(--surface)}
+.state{display:flex;gap:10px;align-items:flex-start;border-radius:10px;padding:10px 14px;margin:0;font-size:.92rem}
+.state.ok{background:var(--ok-soft);color:var(--ok)}
+.state.warn{background:var(--due-soft);color:var(--due)}
+.state.ng{background:var(--ng-soft);color:var(--ng)}
+.state b{white-space:nowrap}
+.codes{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.code{border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.code .cv{font:700 1.6rem/1.1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.12em}
+.code.off .cv{color:var(--muted);text-decoration:line-through}
+.code small{color:var(--muted);font-size:.82rem}
+.tally{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.tally div{border-left:3px solid var(--accent);padding:2px 0 2px 12px}
+.tally b{display:block;font-size:1.6rem;line-height:1.2;font-variant-numeric:tabular-nums}
+.tally span{font-size:.82rem;color:var(--muted)}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:.88rem;background:var(--surface)}
+th,td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:left;white-space:nowrap;vertical-align:middle}
+thead th{position:sticky;top:0;background:var(--surface);font-size:.78rem;color:var(--muted);font-weight:700;border-bottom:2px solid var(--line)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+td.f{text-align:center;font-variant-numeric:tabular-nums;min-width:3.2em}
+.f0{background:var(--h0)}.f1{background:var(--h1)}.f2{background:var(--h2)}.f3{background:var(--h3)}
+td.nm b{display:block}
+td.nm small{color:var(--muted)}
+.mini{display:inline-block;width:64px;height:6px;border-radius:3px;background:var(--rule);vertical-align:middle;margin-left:6px;overflow:hidden}
+.mini i{display:block;height:100%;background:var(--accent)}
+.stale{color:var(--ng)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:999px;font-size:.9rem;z-index:40;max-width:90%}
+.modal{position:fixed;inset:0;background:rgba(10,15,20,.55);display:grid;place-items:center;padding:20px;z-index:30}
+.modal > div{background:var(--surface);border-radius:14px;padding:20px;max-width:440px;width:100%;display:flex;flex-direction:column;gap:14px}
+.navrow{display:flex;gap:10px}.navrow > *{flex:1}
+.loading{padding:48px 0;text-align:center;color:var(--muted)}
+[hidden]{display:none!important}
+@media (max-width:600px){ th,td{padding:7px 8px} .code .cv{font-size:1.4rem} }
+</style>
+</head>
+<body>
+<main class="wrap" id="app"><p class="loading">読み込んでいます…</p></main>
+<div id="modal" class="modal" hidden></div>
+<div id="toast" class="toast" hidden role="status"></div>
+<script src="js/config.js"></script>
+<script src="js/fb.js"></script>
+<script>
+{
+'use strict';
+const C = window.KOKUSHI_CONFIG || {}, fx = window.FBX;
+const FO = ['01','02','03','04','05','06','07'];
+const FN = {'01':'医学概論・公衆衛生・関係法規','02':'人体の構造と機能','03':'病理と免疫','04':'臨床医学：呼吸と循環','05':'臨床医学：腎臓・代謝・各臓器疾患','06':'感染症と滅菌消毒','07':'薬理・麻酔・救急集中治療'};
+const ALPH = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+const app = document.getElementById('app');
+const ST = {user:null, info:null, keys:{}, codes:[], members:[], sums:{}, q:'', sort:'sid', err:'', loaded:false, denied:false};
+let FB = null;
+
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pct = (a, b) => b ? Math.round(a / b * 100) : null;
+const today = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
+const dstr = d => { const x = new Date(d * 86400000); return (x.getUTCMonth() + 1) + '/' + x.getUTCDate(); };
+const tsd = t => t && t.toDate ? t.toDate() : null;
+const ymd = dt => dt ? dt.getFullYear() + '/' + (dt.getMonth() + 1) + '/' + dt.getDate() : '';
+function toast(msg){ const t = document.getElementById('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 2600); }
+function confirmBox(msg, okLabel){
+  return new Promise(res => {
+    const m = document.getElementById('modal');
+    m.innerHTML = '<div role="dialog" aria-modal="true"><p>' + esc(msg) + '</p><div class="navrow"><button type="button" class="btn" id="m-no">やめる</button><button type="button" class="btn primary" id="m-ok">' + esc(okLabel) + '</button></div></div>';
+    m.hidden = false;
+    const done = v => { m.hidden = true; m.innerHTML = ''; res(v); };
+    document.getElementById('m-no').onclick = () => done(false);
+    document.getElementById('m-ok').onclick = () => done(true);
+    document.getElementById('m-ok').focus();
+  });
+}
+const hashKey = () => { const m = /(?:^#|&)k=([A-Za-z0-9_-]{43})(?:&|$)/.exec(location.hash); return m ? m[1] : ''; };
+function b64u(s){ s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; const bin = atob(s), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a; }
+async function kidOf(k){ const h = new Uint8Array(await crypto.subtle.digest('SHA-256', b64u(k))); return Array.from(h.slice(0, 8), b => b.toString(16).padStart(2, '0')).join(''); }
+function newCode(){ const r = crypto.getRandomValues(new Uint8Array(6)); return Array.from(r, b => ALPH[b % ALPH.length]).join(''); }
+function msg(e, fallback){
+  const c = e && e.code;
+  if (c === 'permission-denied') return 'このアカウントには先生用の権限がありません。データベースのルール（firestore.rules）に書いたアドレスと、ログインしたアドレスが同じか確かめてください。';
+  if (c === 'auth/unauthorized-domain') return 'このアドレスからのログインが、まだFirebaseで許可されていません（Authentication の「設定」→「承認済みドメイン」に追加してください）。';
+  if (c === 'auth/operation-not-allowed') return 'Googleでのログインが、まだFirebaseでオンになっていません。';
+  if (c === 'unavailable' || c === 'auth/network-request-failed') return '通信できませんでした。通信の状態を確かめてください。';
+  return fallback + (c ? '（' + c + '）' : '');
+}
+
+/* ---------- views ---------- */
+function head(){
+  return '<header class="top"><div><p>医学系7分野 国試ドリル</p><h1>先生用ページ</h1></div>' +
+    (ST.user ? '<div class="who"><span>' + esc(ST.user.email) + '</span><button type="button" class="btn small" data-act="logout">ログアウト</button></div>' : '') + '</header>';
+}
+function vLogin(note){
+  app.innerHTML = head() + '<section class="panel"><h2>ログイン</h2><p class="lede">先生用に登録したGoogleアカウントでログインしてください。</p>' +
+    (note ? '<p class="state ng">' + esc(note) + '</p>' : '') +
+    '<div class="row"><button type="button" class="btn primary" data-act="login">Googleアカウントでログイン</button></div></section>';
+}
+function vNotAdmin(){
+  app.innerHTML = head() + '<section class="panel"><h2>このアカウントは先生用に登録されていません</h2><p class="lede">先生用に使えるのは、データベースのルール（Firestore の「ルール」）に書いたアドレスのGoogleアカウントだけです。ログイン中のアドレスと、ルールに書いたアドレスが同じか確かめてください。</p></section>';
+}
+function setupHTML(){
+  const k = hashKey(), info = ST.info, have = info && ST.keys[info.kid];
+  let h = '<section class="panel"><h2>問題データの鍵</h2><p class="lede">問題と解説は暗号化して公開しています。ここに鍵を登録すると、クラスコードで登録した学生だけが開けるようになります。</p>';
+  if (!info) h += '<p class="state warn">問題データの情報（data/content.json）を読み込めませんでした。</p>';
+  else if (have) h += '<p class="state ok"><b>登録済み</b><span>いま公開中の問題データ（鍵ID ' + esc(info.kid) + '）を、学生が開ける状態です。</span></p>';
+  else h += '<p class="state warn"><b>まだです</b><span>いま公開中の問題データ（鍵ID ' + esc(info.kid) + '）の鍵が登録されていません。このままでは学生が問題を開けません。</span></p>';
+  if (k && info && !have) h += '<div class="row" id="keyrow"><span class="grow">このページのアドレスに付いている鍵を確かめています…</span></div>';
+  else if (!have && info) h += '<p class="lede">Claudeから届いた「設定用リンク」（admin.html#k= で始まるアドレス）を開くと、ここに登録ボタンが出ます。</p>';
+  return h + '</section>';
+}
+function codesHTML(){
+  const cnt = {}; ST.members.forEach(m => { cnt[m.code] = (cnt[m.code] || 0) + 1; });
+  return '<section class="panel"><h2>クラスコード</h2><p class="lede">学生は最初のログインのときにクラスコードを入れて登録します。受付を止めたコードでは、新しく登録できなくなります（登録済みの学生はそのまま使えます）。</p>' +
+    (ST.codes.length ? '<div class="codes">' + ST.codes.map(c => '<div class="code' + (c.active ? '' : ' off') + '"><span class="cv">' + esc(c.id) + '</span><span>' + esc(c.label || '（名前なし）') + '</span><small>' + (c.active ? '受付中' : '受付停止') + '・登録 ' + (cnt[c.id] || 0) + '人' + (c.at ? '・' + ymd(c.at) + ' 作成' : '') + '</small>' +
+      '<div class="row"><button type="button" class="btn small" data-act="copy-code" data-code="' + esc(c.id) + '">コピー</button><button type="button" class="btn small" data-act="toggle-code" data-code="' + esc(c.id) + '">' + (c.active ? '受付を止める' : '受付を再開') + '</button></div></div>').join('') + '</div>'
+      : '<p class="state warn">まだクラスコードがありません。下で作ってください。</p>') +
+    '<div class="row"><input type="text" id="clabel" maxlength="40" placeholder="名前（例：2年生 2026年度）" aria-label="クラスコードの名前" class="grow"><button type="button" class="btn primary" data-act="new-code">新しいコードを作る</button></div></section>';
+}
+function rows(){
+  const d = today(), code = {}; ST.codes.forEach(c => { code[c.id] = c; });
+  let list = ST.members.map(m => {
+    const s = ST.sums[m.uid] || null;
+    return {m, s, rate:s ? pct(s.right, s.tries) : null, done:s ? s.done : 0, last:s ? s.last || 0 : 0, label:(code[m.code] || {}).label || ''};
+  });
+  const q = ST.q.trim().toLowerCase();
+  if (q) list = list.filter(r => (r.m.sid + ' ' + r.m.name + ' ' + r.m.email + ' ' + r.m.code + ' ' + r.label).toLowerCase().indexOf(q) >= 0);
+  const by = {
+    sid:(a, b) => String(a.m.sid).localeCompare(String(b.m.sid), 'ja', {numeric:true}),
+    last:(a, b) => b.last - a.last,
+    done:(a, b) => b.done - a.done,
+    rate:(a, b) => (a.rate == null ? 101 : a.rate) - (b.rate == null ? 101 : b.rate)
+  };
+  return list.sort(by[ST.sort] || by.sid);
+}
+function heat(r){ return r == null ? '' : r < 50 ? 'f0' : r < 65 ? 'f1' : r < 80 ? 'f2' : 'f3'; }
+function studentsHTML(){
+  const d = today(), all = ST.members.map(m => ST.sums[m.uid]).filter(Boolean);
+  const active7 = all.filter(s => s.last && d - s.last < 7).length;
+  const tries = all.reduce((a, s) => a + (s.tries || 0), 0), right = all.reduce((a, s) => a + (s.right || 0), 0);
+  const list = rows();
+  let h = '<section class="panel"><h2>学生の記録</h2>' +
+    '<div class="tally"><div><b>' + ST.members.length + '</b><span>登録した学生</span></div><div><b>' + active7 + '</b><span>この7日間に解いた人</span></div><div><b>' + (tries ? pct(right, tries) + '%' : '–') + '</b><span>全体の正答率</span></div><div><b>' + tries.toLocaleString() + '</b><span>解答した回数（全員）</span></div></div>' +
+    '<div class="row"><input type="search" id="q" value="' + esc(ST.q) + '" placeholder="学籍番号・名前でしぼる" aria-label="学生をしぼりこむ" class="grow">' +
+    '<label class="row" style="gap:6px"><span class="lede">並べ替え</span><select id="sort">' + [['sid','学籍番号'],['last','最近解いた順'],['done','解いた数の多い順'],['rate','正答率の低い順']].map(o => '<option value="' + o[0] + '"' + (ST.sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label>' +
+    '<button type="button" class="btn" data-act="csv">CSVで保存</button><button type="button" class="btn" data-act="reload">最新にする</button></div>';
+  if (!ST.members.length) return h + '<p class="state warn">まだ登録した学生がいません。クラスコードを学生に伝えてください。</p></section>';
+  h += '<div class="scroll"><table><thead><tr><th>学籍番号</th><th>名前</th><th>最後に解いた日</th><th class="n">解いた問題</th><th class="n">正答率</th><th class="n">直近7日</th>' +
+    FO.map(f => '<th class="n" title="' + esc(FN[f]) + '">' + f + '</th>').join('') + '<th class="n">模試（最新）</th><th></th></tr></thead><tbody>' +
+    list.map(r => {
+      const s = r.s, m = r.m, ago = s && s.last ? d - s.last : null;
+      return '<tr><td class="num">' + esc(m.sid) + '</td><td class="nm"><b>' + esc(m.name) + '</b><small>' + esc(m.email) + (r.label ? '・' + esc(r.label) : '') + '</small></td>' +
+        '<td' + (ago != null && ago >= 14 ? ' class="stale"' : '') + '>' + (s && s.last ? dstr(s.last) + '（' + (ago === 0 ? '今日' : ago + '日前') + '）' : '<span class="lede">まだ</span>') + '</td>' +
+        '<td class="n">' + (s ? s.done + ' / ' + s.n + '<span class="mini"><i style="width:' + (s.n ? s.done / s.n * 100 : 0) + '%"></i></span>' : '0') + '</td>' +
+        '<td class="n">' + (r.rate == null ? '–' : r.rate + '%') + '</td><td class="n">' + (s && s.w7 ? s.w7[0] + '問' : '–') + '</td>' +
+        FO.map(f => { const b = s && s.byF && s.byF[f], v = b ? pct(b[2], b[1]) : null; return '<td class="f ' + heat(v) + '" title="' + esc(FN[f]) + (b ? '：' + b[0] + ' / ' + b[3] + '問' : '') + '">' + (v == null ? '–' : v) + '</td>'; }).join('') +
+        '<td class="n">' + (s && s.mock && s.mock.length ? s.mock[2] + ' / ' + s.mock[1] + '（' + dstr(s.mock[0]) + '）' : '–') + '</td>' +
+        '<td><button type="button" class="linkbtn" data-act="remove" data-uid="' + esc(m.uid) + '">登録を取り消す</button></td></tr>';
+    }).join('') + '</tbody></table></div>' +
+    '<p class="lede">01〜07は分野ごとの正答率（%）。色は 50%未満・65%未満・80%未満・80%以上 の4段階です。学生の画面から最大20秒ほど遅れて反映されます。</p></section>';
+  return h;
+}
+function render(){
+  if (!ST.loaded){ app.innerHTML = head() + '<p class="loading">読み込んでいます…</p>'; return; }
+  app.innerHTML = head() + (ST.err ? '<p class="state ng">' + esc(ST.err) + '</p>' : '') + setupHTML() + codesHTML() + studentsHTML();
+  checkKey();
+}
+async function checkKey(){
+  const k = hashKey(), row = document.getElementById('keyrow');
+  if (!k || !row || !ST.info) return;
+  const kid = await kidOf(k);
+  if (kid !== ST.info.kid){ row.innerHTML = '<p class="state ng">このリンクの鍵（鍵ID ' + esc(kid) + '）は、いま公開中の問題データと合いません。新しい設定用リンクをClaudeにもらってください。</p>'; return; }
+  row.innerHTML = '<span class="grow">このページのアドレスに付いている鍵は、いま公開中の問題データと合っています。</span><button type="button" class="btn primary" data-act="set-key">鍵を登録する</button>';
+}
+
+/* ---------- data ---------- */
+async function loadAll(){
+  ST.err = '';
+  const db = FB.db;
+  try {
+    const [info, cfg, codes, mem, sums] = await Promise.all([
+      fetch('data/content.json', {cache:'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null),
+      fx.getDoc(fx.doc(db, 'config', 'content')),
+      fx.getDocs(fx.collection(db, 'classCodes')),
+      fx.getDocs(fx.collection(db, 'members')),
+      fx.getDocs(fx.collection(db, 'summaries'))
+    ]);
+    ST.info = info;
+    ST.keys = (cfg.exists() && cfg.data().keys) || {};
+    ST.codes = codes.docs.map(d => Object.assign({id:d.id}, d.data(), {at:tsd(d.data().at)})).sort((a, b) => (b.at || 0) - (a.at || 0));
+    ST.members = mem.docs.map(d => Object.assign({uid:d.id}, d.data()));
+    ST.sums = {}; sums.docs.forEach(d => { ST.sums[d.id] = d.data(); });
+  } catch (e){
+    if (e && e.code === 'permission-denied'){ ST.denied = true; vNotAdmin(); return; }
+    ST.err = msg(e, '読み込めませんでした。');
+  }
+  ST.loaded = true; render();
+}
+function csv(){
+  const d = today(), esc2 = v => { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  const codeL = {}; ST.codes.forEach(c => { codeL[c.id] = c.label || ''; });
+  const headRow = ['学籍番号','名前','メール','クラスコード','クラス名','登録日','最後に解いた日','解いた問題','問題数','解答回数','正答数','正答率(%)','直近7日の解答数','学習した日数']
+    .concat(FO.map(f => f + ' ' + FN[f] + ' 正答率(%)')).concat(['模試(最新) 正答','模試(最新) 問題数','模試(最新) 日付']);
+  const lines = [headRow].concat(rows().map(r => {
+    const s = r.s || {}, m = r.m, bf = s.byF || {};
+    const ld = s.last ? new Date(s.last * 86400000) : null;
+    return [m.sid, m.name, m.email, m.code, codeL[m.code] || '', ymd(tsd(m.joinedAt)), ld ? ld.getUTCFullYear() + '/' + (ld.getUTCMonth() + 1) + '/' + ld.getUTCDate() : '',
+      s.done || 0, s.n || '', s.tries || 0, s.right || 0, s.tries ? pct(s.right, s.tries) : '', s.w7 ? s.w7[0] : 0, s.studied || 0]
+      .concat(FO.map(f => bf[f] && bf[f][1] ? pct(bf[f][2], bf[f][1]) : ''))
+      .concat(s.mock && s.mock.length ? [s.mock[2], s.mock[1], dstr(s.mock[0])] : ['', '', '']);
+  }));
+  const blob = new Blob(['﻿' + lines.map(l => l.map(esc2).join(',')).join('\r\n')], {type:'text/csv'});
+  const a = document.createElement('a'), dt = new Date();
+  a.href = URL.createObjectURL(blob); a.download = '国試ドリル_学生の記録_' + dt.getFullYear() + String(dt.getMonth() + 1).padStart(2, '0') + String(dt.getDate()).padStart(2, '0') + '.csv';
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+
+/* ---------- actions ---------- */
+const ACT = {
+  login: async el => {
+    el.disabled = true;
+    try { await fx.signInWithPopup(FB.auth, new fx.GoogleAuthProvider()); }
+    catch (e){ el.disabled = false; if (e && e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') vLogin(msg(e, 'ログインできませんでした。')); }
+  },
+  logout: async () => { await fx.signOut(FB.auth); location.replace(location.pathname); },
+  'set-key': async el => {
+    const k = hashKey(); if (!k) return;
+    el.disabled = true;
+    try {
+      const kid = await kidOf(k);
+      await fx.setDoc(fx.doc(FB.db, 'config', 'content'), {keys:{[kid]:k}, current:kid, at:fx.serverTimestamp()}, {merge:true});
+      history.replaceState(null, '', location.pathname + location.search);    // the key leaves the address bar
+      toast('鍵を登録しました'); await loadAll();
+    } catch (e){ el.disabled = false; toast(msg(e, '登録できませんでした。')); }
+  },
+  'new-code': async el => {
+    const label = document.getElementById('clabel').value.trim();
+    el.disabled = true;
+    try {
+      let code = newCode(); while (ST.codes.some(c => c.id === code)) code = newCode();
+      await fx.setDoc(fx.doc(FB.db, 'classCodes', code), {label, active:true, at:fx.serverTimestamp()});
+      toast('クラスコード ' + code + ' を作りました'); await loadAll();
+    } catch (e){ el.disabled = false; toast(msg(e, '作れませんでした。')); }
+  },
+  'toggle-code': async el => {
+    const id = el.getAttribute('data-code'), c = ST.codes.find(x => x.id === id); if (!c) return;
+    el.disabled = true;
+    try { await fx.updateDoc(fx.doc(FB.db, 'classCodes', id), {active:!c.active}); await loadAll(); }
+    catch (e){ el.disabled = false; toast(msg(e, '変えられませんでした。')); }
+  },
+  'copy-code': el => {
+    const v = el.getAttribute('data-code');
+    navigator.clipboard.writeText(v).then(() => toast('コピーしました：' + v), () => toast('コピーできませんでした'));
+  },
+  remove: async el => {
+    const uid = el.getAttribute('data-uid'), m = ST.members.find(x => x.uid === uid); if (!m) return;
+    if (!await confirmBox(m.name + '（' + m.sid + '）の登録を取り消し、記録も消します。元に戻せません。', '取り消す')) return;
+    try {
+      await Promise.all(['members', 'summaries', 'progress'].map(c => fx.deleteDoc(fx.doc(FB.db, c, uid))));
+      toast('登録を取り消しました'); await loadAll();
+    } catch (e){ toast(msg(e, '取り消せませんでした。')); }
+  },
+  csv: () => csv(),
+  reload: async el => { el.disabled = true; await loadAll(); toast('最新にしました'); }
+};
+document.addEventListener('click', e => {
+  const el = e.target.closest && e.target.closest('[data-act]'); if (!el || el.disabled) return;
+  const f = ACT[el.getAttribute('data-act')]; if (f) f(el, e);
+});
+let qt = null;
+document.addEventListener('input', e => {
+  if (e.target.id !== 'q') return;
+  ST.q = e.target.value; clearTimeout(qt);
+  qt = setTimeout(() => { const pos = e.target.selectionStart; render(); const q = document.getElementById('q'); q.focus(); q.setSelectionRange(pos, pos); }, 250);
+});
+document.addEventListener('change', e => { if (e.target.id === 'sort'){ ST.sort = e.target.value; render(); } });
+
+/* ---------- start ---------- */
+if (!fx || !C.firebase || !C.firebase.apiKey || String(C.firebase.apiKey).indexOf('YOUR_') === 0){
+  app.innerHTML = head() + '<section class="panel"><h2>準備中です</h2><p class="lede">js/config.js に Firebase の設定（firebaseConfig）がまだ入っていません。</p></section>';
+} else {
+  const fapp = fx.initializeApp(C.firebase);
+  FB = {auth:fx.getAuth(fapp), db:fx.initializeFirestore(fapp, {localCache:fx.memoryLocalCache()})};
+  fx.onAuthStateChanged(FB.auth, u => {
+    ST.user = u; ST.loaded = false; ST.denied = false;
+    if (!u) vLogin();
+    else { render(); loadAll(); }
+  });
+}
+}
+</script>
+</body>
+</html>

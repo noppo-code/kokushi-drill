@@ -1,0 +1,68 @@
+rules_version = '2';
+// 国試ドリル（Firebase版）のデータベースのルール。
+// Firebaseコンソールの Firestore →「ルール」に貼り付けて「公開」します。
+// 下の teacher@example.com を、先生用ページに使うGoogleアカウントのアドレス（小文字）に書きかえてください。
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 先生：このアドレスでGoogleログインした人だけ
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in ['teacher@example.com'];
+    }
+    function isSelf(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    // クラスコードで登録した学生
+    function isMember() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/members/$(request.auth.uid));
+    }
+    function validProfile(d) {
+      return d.sid is string && d.sid.size() > 0 && d.sid.size() <= 20
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 40;
+    }
+
+    // 問題データの鍵：登録した学生と先生だけが読める。書けるのは先生だけ
+    match /config/{docId} {
+      allow read: if isMember() || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // クラスコード：先生だけが見て作れる（学生が登録するときの照合は、下のルールの中で行う）
+    match /classCodes/{code} {
+      allow read, write: if isAdmin();
+    }
+
+    // 学生の登録（クラスコード・学籍番号・名前）
+    match /members/{uid} {
+      allow read: if isSelf(uid) || isAdmin();
+      allow create: if isSelf(uid)
+        && request.resource.data.keys().hasOnly(['code', 'sid', 'name', 'email', 'joinedAt'])
+        && request.resource.data.code is string
+        && request.resource.data.code.matches('^[A-Z0-9]{4,16}$')
+        && exists(/databases/$(database)/documents/classCodes/$(request.resource.data.code))
+        && get(/databases/$(database)/documents/classCodes/$(request.resource.data.code)).data.active == true
+        && validProfile(request.resource.data)
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.joinedAt == request.time;
+      allow update: if isSelf(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sid', 'name'])
+        && validProfile(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // 学習の記録と、先生の一覧用のまとめ：本人だけが書き、先生は読める
+    match /progress/{uid} {
+      allow read: if isSelf(uid) || isAdmin();
+      allow create, update: if isSelf(uid) && isMember();
+      allow delete: if isAdmin();
+    }
+    match /summaries/{uid} {
+      allow read: if isSelf(uid) || isAdmin();
+      allow create, update: if isSelf(uid) && isMember();
+      allow delete: if isAdmin();
+    }
+  }
+}
