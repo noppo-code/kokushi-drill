@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>血液浄化 国試ドリル</title>
+<meta name="theme-color" content="#0b6e8a">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="血液浄化ドリル">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0}img{max-width:100%}figure{margin:0}[hidden]{display:none!important}
+/* layout: one narrow column, phone first; home = study desk (progress + section picker), quiz = one question per screen with the answer sheet's ①–⑤ */
+:root{
+  --bg:#f1f5f6; --surface:#ffffff; --ink:#13232b; --muted:#586b74; --line:#d3dde1;
+  --accent:#0b6e8a; --accent-ink:#ffffff; --accent-soft:#e0f0f4;
+  --ok:#1b7a4c; --ok-soft:#e2f3ea; --ng:#bf3a30; --ng-soft:#fbe9e6; --due:#96600a; --due-soft:#fbf0d9;
+  --font:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic","Noto Sans JP",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0e161a; --surface:#172228; --ink:#e6eef1; --muted:#93a6ae; --line:#2b3b43;
+  --accent:#58bcd6; --accent-ink:#06222b; --accent-soft:#173640;
+  --ok:#62c391; --ok-soft:#153526; --ng:#f07c70; --ng-soft:#3d1c19; --due:#e2ab4f; --due-soft:#3a2c10;
+  color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#0e161a; --surface:#172228; --ink:#e6eef1; --muted:#93a6ae; --line:#2b3b43;
+  --accent:#58bcd6; --accent-ink:#06222b; --accent-soft:#173640;
+  --ok:#62c391; --ok-soft:#153526; --ng:#f07c70; --ng-soft:#3d1c19; --due:#e2ab4f; --due-soft:#3a2c10;
+  color-scheme:dark }
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.75;-webkit-text-size-adjust:100%}
+.wrap{max-width:680px;margin:0 auto;padding-inline:16px;padding-block:20px 96px;display:flex;flex-direction:column;gap:20px}
+h1{font-size:1.5rem;line-height:1.3;margin:0;font-weight:700;text-wrap:balance}
+h2{font-size:.8rem;margin:0;font-weight:700;color:var(--muted);letter-spacing:.08em}
+.sub{color:var(--muted);font-size:.9rem;margin:2px 0 0}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:12px 16px;font-weight:700;min-height:48px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:disabled{opacity:.45;cursor:not-allowed}
+.btn.text{border:0;background:none;color:var(--muted);font-weight:500;padding:8px 4px;min-height:0;text-decoration:underline;text-underline-offset:3px}
+.stack{display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
+
+/* home */
+.tally{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.tally div{padding:6px 4px}
+.tally b{display:block;font-family:var(--mono);font-size:1.6rem;font-weight:500;line-height:1.2}
+.tally span{font-size:.78rem;color:var(--muted)}
+.tally .ok b{color:var(--ok)} .tally .due b{color:var(--due)}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;display:flex}
+.bar i{display:block;height:100%} .bar .b-ok{background:var(--ok)} .bar .b-due{background:var(--due)}
+.secs{display:flex;flex-direction:column}
+.sec{display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center;padding:12px 0;border-top:1px solid var(--line);cursor:pointer}
+.sec:first-child{border-top:0}
+.sec input{width:20px;height:20px;accent-color:var(--accent);margin:0}
+.sec .name{font-weight:500;min-width:0}
+.sec .cnt{font-family:var(--mono);font-size:.82rem;color:var(--muted);white-space:nowrap}
+.sec .bar{grid-column:2 / 4;height:5px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
+.seg label{position:relative;text-align:center;padding:10px 6px;font-size:.88rem;font-weight:500;cursor:pointer;border-left:1px solid var(--line);line-height:1.4}
+.seg label:first-child{border-left:0}
+.seg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.seg label:has(input:checked){background:var(--accent-soft);color:var(--accent);font-weight:700}
+.seg label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:-2px}
+.hint{font-size:.85rem;color:var(--muted);margin:0}
+.weak{list-style:none;margin:0;padding:0}
+.weak li{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;padding:10px 0;border-top:1px solid var(--line);font-size:.9rem}
+.weak li:first-child{border-top:0}
+.weak .x{font-family:var(--mono);color:var(--ng);font-weight:500;grid-row:1 / 3;align-self:center}
+.weak .src{font-family:var(--mono);font-size:.76rem;color:var(--muted)}
+.weak .st{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* quiz */
+.qtop{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.qmeta{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:.78rem}
+.chip{font-family:var(--mono);border:1px solid var(--line);border-radius:999px;padding:1px 10px;color:var(--muted);background:var(--surface)}
+.chip.due{border-color:transparent;background:var(--due-soft);color:var(--due);font-family:var(--font);font-weight:700}
+.secname{color:var(--muted)}
+.stem{font-size:1.06rem;font-weight:500;white-space:pre-wrap;margin:0;line-height:1.7}
+.stmts{margin:0;padding:12px 14px;list-style:none;background:var(--surface);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;gap:6px}
+.stmts li{display:grid;grid-template-columns:1.4em 1fr;gap:6px}
+.stmts li b{font-family:var(--mono);font-weight:500;color:var(--accent)}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opt{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 14px;min-height:50px;line-height:1.55}
+.opt .no{font-family:var(--mono);width:28px;height:28px;border-radius:50%;border:1.5px solid var(--muted);display:grid;place-items:center;font-size:.9rem;color:var(--muted);flex:none}
+.opt .mark{font-weight:700;font-size:.85rem;white-space:nowrap}
+.opt:not(:disabled):hover{border-color:var(--accent)}
+.opt:disabled{cursor:default;color:var(--ink)}
+.opt.correct{border-color:var(--ok);background:var(--ok-soft)} .opt.correct .no{border-color:var(--ok);background:var(--ok);color:var(--surface)} .opt.correct .mark{color:var(--ok)}
+.opt.wrong{border-color:var(--ng);background:var(--ng-soft)} .opt.wrong .no{border-color:var(--ng);background:var(--ng);color:var(--surface)} .opt.wrong .mark{color:var(--ng)}
+.verdict{font-size:1.15rem;font-weight:700;margin:0;line-height:1.4}
+.verdict.ok{color:var(--ok)} .verdict.ng{color:var(--ng)}
+.verdict small{display:block;font-size:.85rem;font-weight:500;color:var(--muted);margin-top:2px}
+.expl{display:flex;flex-direction:column;gap:10px;font-size:.95rem}
+.expl p{margin:0;white-space:pre-wrap}
+.ox{display:grid;grid-template-columns:auto 1fr;gap:10px}
+.ox .tag{font-family:var(--mono);font-size:.82rem;font-weight:500;border-radius:6px;padding:0 8px;height:1.9em;display:inline-flex;align-items:center;white-space:nowrap;margin-top:.1em}
+.ox.o .tag{background:var(--ok-soft);color:var(--ok)} .ox.x .tag{background:var(--ng-soft);color:var(--ng)}
+.lead{font-weight:700;margin-right:.6em}
+details.more{border-top:1px solid var(--line);padding-top:10px}
+details.more summary{cursor:pointer;font-weight:700;color:var(--accent);font-size:.92rem}
+details.more .body{display:flex;flex-direction:column;gap:10px;margin-top:12px;font-size:.93rem}
+details.more h3{font-size:.95rem;margin:8px 0 0}
+.tblwrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:.86rem;line-height:1.55}
+th,td{padding:7px 10px;border-top:1px solid var(--line);border-left:1px solid var(--line);text-align:left;vertical-align:top;white-space:pre-wrap;min-width:5.5em}
+tr:first-child>*{border-top:0} tr>*:first-child{border-left:0}
+th{background:var(--accent-soft);font-weight:700}
+figure{margin:0} figure img{display:block;width:100%;height:auto;border-radius:8px;border:1px solid var(--line);background:#fff}
+.next{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--line)}
+.next .in{max-width:648px;margin:0 auto;display:flex;flex-direction:column;gap:6px}
+.next .note{font-size:.8rem;color:var(--muted);margin:0;text-align:center}
+.confirm{border-color:var(--ng)}
+.missed{list-style:none;margin:0;padding:0;font-size:.9rem}
+.missed li{padding:8px 0;border-top:1px solid var(--line)} .missed li:first-child{border-top:0}
+.missed .src{font-family:var(--mono);font-size:.76rem;color:var(--muted);display:block}
+.big{font-family:var(--mono);font-size:2.4rem;font-weight:500;line-height:1.1}
+
+.part{border-top:1px solid var(--line)} .part:first-child{border-top:0}
+.part>summary{display:grid;grid-template-columns:auto 1fr auto auto;gap:4px 12px;align-items:center;padding:12px 0;cursor:pointer;list-style:none}
+.part>summary::-webkit-details-marker{display:none}
+.part>summary .name{font-weight:700;min-width:0}
+.part>summary .cnt{font-family:var(--mono);font-size:.82rem;color:var(--muted);white-space:nowrap}
+.part>summary .chev{width:9px;height:9px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);margin:0 4px 4px}
+.part[open]>summary .chev{transform:rotate(-135deg);margin:4px 4px 0}
+.part>summary .bar{grid-column:2 / 5;height:5px}
+.part input{width:20px;height:20px;accent-color:var(--accent);margin:0}
+.part .secs{padding:0 0 8px 32px}
+.part .sec{padding:9px 0;font-size:.93rem}
+textarea{font:inherit;font-family:var(--mono);font-size:.78rem;width:100%;min-height:110px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:8px;resize:vertical;word-break:break-all}
+.btn.small{min-height:40px;padding:8px 14px;font-size:.9rem}
+.msg{font-size:.85rem;margin:0;color:var(--accent);font-weight:700}
+
+/* keyword search */
+.search input{width:100%;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);padding:11px 14px;min-height:48px}
+.search input::placeholder{color:var(--muted)}
+.kwchips{display:flex;flex-wrap:wrap;gap:6px}
+.kwchip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 12px;font-size:.86rem;min-height:36px;line-height:1.3}
+.kwchip .n{font-family:var(--mono);color:var(--muted);margin-left:6px;font-size:.76rem}
+.kwchip[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:700}
+.kwchip[aria-pressed="true"] .n{color:var(--accent)}
+.chk{display:flex;gap:10px;align-items:center;font-size:.9rem;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--accent);margin:0;flex:none}
+.kwstat{font-size:.9rem;margin:0;font-weight:700}
+.kwstat span{font-weight:500;color:var(--muted)}
+#kw-res>summary{cursor:pointer;font-weight:700;color:var(--accent);font-size:.92rem}
+.kwhits{list-style:none;margin:8px 0 0;padding:0}
+.kwhits li{padding:10px 0;border-top:1px solid var(--line);font-size:.9rem;display:flex;flex-direction:column;gap:2px}
+.kwhits .src{font-family:var(--mono);font-size:.76rem;color:var(--muted)}
+.kwhits .st{margin:0}
+.kwhits .where{margin:0;font-size:.82rem;color:var(--muted)}
+.kwhits .where b{font-weight:700;margin-right:.5em}
+mark{background:var(--due-soft);color:inherit;border-radius:3px;padding:0 1px}
+.chip.kw{font-family:var(--font);background:var(--accent-soft);color:var(--accent);border-color:transparent;font-weight:700}
+
+/* review interval */
+.sublabel{font-size:.85rem;font-weight:700;margin:6px 0 0;color:var(--ink)}
+#pick .kwchip .n{font-family:var(--font)}
+
+/* sign-in, cloud status, scope switch, account */
+.swap{display:flex;gap:6px;font-size:.82rem}
+.swap a,.swap b{border:1px solid var(--line);border-radius:999px;padding:4px 14px;text-decoration:none;color:var(--muted);background:var(--surface);font-weight:500}
+.swap b{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+.cloud{font-size:.84rem;line-height:1.6;border-radius:10px;padding:8px 12px;margin:0}
+.cloud:empty{display:none}
+.cloud.ok{color:var(--ok);background:var(--ok-soft)} .cloud.wait{color:var(--muted);background:var(--accent-soft)} .cloud.warn{color:var(--due);background:var(--due-soft)}
+.seg.grid2{grid-auto-flow:row;grid-template-columns:1fr 1fr}
+.seg.grid2 label:nth-child(odd){border-left:0}
+.seg.grid2 label:nth-child(n+3){border-top:1px solid var(--line)}
+.seg .n{display:block;font-family:var(--mono);font-size:.74rem;font-weight:400;color:var(--muted)}
+.acct{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;font-size:.92rem;margin:0}
+.acct dt{color:var(--muted)} .acct dd{margin:0;overflow-wrap:anywhere}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-size:.88rem;font-weight:700}
+.field input{font:inherit;color:inherit;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;min-height:48px;font-size:1rem;background:var(--surface);width:100%}
+.field small{color:var(--muted);font-size:.8rem}
+.or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:.85rem;margin:0}
+.or::before,.or::after{content:"";flex:1;border-top:1px solid var(--line)}
+.err{color:var(--ng);background:var(--ng-soft);border-radius:8px;padding:8px 12px;font-size:.88rem;margin:0}
+.okmsg{color:var(--ok);background:var(--ok-soft);border-radius:8px;padding:8px 12px;font-size:.88rem;margin:0}
+.err:empty,.okmsg:empty{display:none}
+.warnbox{color:var(--due);background:var(--due-soft);border-radius:8px;padding:8px 12px}
+.row.two > *{flex:1}
+.spin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;margin:40px auto 8px;animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+#gate h2{font-size:1rem;color:var(--ink);letter-spacing:0}
+</style>
+</head>
+<body>
+<div class="wrap" id="gate"></div>
+
+<div class="wrap" id="home" hidden>
+  <nav class="swap" aria-label="ドリルの切り替え"><a href="../">医学系7分野</a><b aria-current="page">血液浄化</b></nav>
+  <header>
+    <h1>血液浄化 国試ドリル</h1>
+    <p class="sub" id="scope-line"></p>
+  </header>
+  <p class="cloud" id="cloud" role="status"></p>
+
+  <section class="stack">
+    <h2>出題範囲</h2>
+    <div class="seg grid2" role="radiogroup" aria-label="出題範囲">
+      <label><input type="radio" name="scope" id="scope-all" value="all" checked>全問<span class="n" id="sn-all"></span></label>
+      <label><input type="radio" name="scope" id="scope-only" value="only">血液浄化のみ<span class="n" id="sn-only"></span></label>
+      <label><input type="radio" name="scope" id="scope-r20" value="r20">第20回以降<span class="n" id="sn-r20"></span></label>
+      <label><input type="radio" name="scope" id="scope-nocalc" value="nocalc">計算なし<span class="n" id="sn-nocalc"></span></label>
+    </div>
+    <p class="hint" id="scope-hint"></p>
+  </section>
+
+  <section class="panel stack" aria-label="進み具合">
+    <div class="tally">
+      <div class="ok"><b id="t-ok">0</b><span>定着</span></div>
+      <div class="due"><b id="t-due">0</b><span>復習待ち</span></div>
+      <div><b id="t-new">0</b><span>未回答</span></div>
+    </div>
+    <div class="bar" id="t-bar"><i class="b-ok"></i><i class="b-due"></i></div>
+  </section>
+
+  <section class="panel stack" id="resume" hidden>
+    <h2>前回の続き</h2>
+    <p class="hint" id="resume-text"></p>
+    <div class="row"><button class="btn primary" id="resume-go">続きから解く</button><button class="btn text" id="resume-drop">この続きを捨てる</button></div>
+  </section>
+
+  <section class="stack" aria-label="キーワードで探す">
+    <div class="row" style="justify-content:space-between"><h2>キーワードで探す</h2><button class="btn text" id="kw-clear" hidden>キーワードを消す</button></div>
+    <div class="search"><input type="search" id="kw" placeholder="例：ヘパリン　気泡　中空糸" autocomplete="off" enterkeyhint="search" aria-label="キーワード"></div>
+    <div class="kwchips" id="kw-chips" aria-label="よく使うキーワード"></div>
+    <div class="seg" role="radiogroup" aria-label="探す範囲">
+      <label><input type="radio" name="kwin" id="kwin-q" value="q" checked>問題文・選択肢</label>
+      <label><input type="radio" name="kwin" id="kwin-all" value="all">解説も含める</label>
+    </div>
+    <label class="chk"><input type="checkbox" id="kw-insec">下で選んだ分野の中だけで探す</label>
+    <p class="hint">スペースで区切ると「すべての言葉を含む」問題、「、」で区切ると「どれかを含む」問題を探します。</p>
+    <p class="kwstat" id="kw-stat" hidden></p>
+    <details class="panel" id="kw-res" hidden><summary id="kw-sum"></summary><ul class="kwhits" id="kw-hits"></ul></details>
+  </section>
+
+  <section class="stack">
+    <div class="row" style="justify-content:space-between"><h2>分野</h2><button class="btn text" id="sec-all">すべて選ぶ</button></div>
+    <p class="hint" id="sec-note" hidden>キーワードで探しているあいだは、分野の選択に関係なく全分野から探します（上のチェックで分野の中だけに絞れます）。</p>
+    <div class="panel" id="parts" style="padding-block:4px"></div>
+  </section>
+
+  <section class="stack">
+    <h2>出す問題</h2>
+    <div class="seg" role="radiogroup" aria-label="出す問題">
+      <label><input type="radio" name="mode" id="mode-todo" value="todo" checked>未回答と復習</label>
+      <label><input type="radio" name="mode" id="mode-weak" value="weak">間違えた問題</label>
+      <label><input type="radio" name="mode" id="mode-all" value="all">全部解き直す</label>
+    </div>
+    <div class="seg" role="radiogroup" aria-label="順番">
+      <label><input type="radio" name="order" id="order-seq" value="seq" checked>年度順</label>
+      <label><input type="radio" name="order" id="order-rand" value="rand">ランダム</label>
+    </div>
+    <div class="seg" role="radiogroup" aria-label="問題数">
+      <label><input type="radio" name="limit" id="limit-10" value="10">10問</label>
+      <label><input type="radio" name="limit" id="limit-20" value="20" checked>20問</label>
+      <label><input type="radio" name="limit" id="limit-50" value="50">50問</label>
+      <label><input type="radio" name="limit" id="limit-0" value="0">すべて</label>
+    </div>
+    <p class="sublabel">正解した問題をまた出すまで</p>
+    <div class="seg" role="radiogroup" aria-label="正解した問題をまた出すまで">
+      <label><input type="radio" name="gap" id="gap-std" value="std" checked>3日後から</label>
+      <label><input type="radio" name="gap" id="gap-week" value="week">1週間後から</label>
+      <label><input type="radio" name="gap" id="gap-month" value="month">1か月後から</label>
+      <label><input type="radio" name="gap" id="gap-never" value="never">出さない</label>
+    </div>
+    <p class="hint" id="gap-hint"></p>
+    <p class="hint" id="start-hint"></p>
+    <button class="btn primary" id="start">始める</button>
+  </section>
+
+  <section class="stack" id="weak-sec" hidden>
+    <h2>よく間違える問題</h2>
+    <ul class="panel weak" id="weak"></ul>
+  </section>
+
+  <section class="stack">
+    <h2>記録とアカウント</h2>
+    <dl class="panel acct" id="acct"></dl>
+    <p class="hint">記録はクラウドに保存され、見られるのはあなたと先生だけです。同じアカウントでログインすれば、別のスマホやパソコンでも続きから使えます。先生は、解いた数と正答率（分野ごと）を見られます。</p>
+    <div class="row"><button class="btn small" id="me-open">名前・学籍番号を直す</button><button class="btn small" id="logout">ログアウト</button></div>
+    <div class="panel stack" id="me-panel" hidden>
+      <div class="field"><label for="me-sid">学籍番号</label><input id="me-sid" autocomplete="off" maxlength="20"></div>
+      <div class="field"><label for="me-name">名前</label><input id="me-name" autocomplete="name" maxlength="40"></div>
+      <p class="err" id="me-err"></p>
+      <div class="row"><button class="btn small primary" id="me-save">保存する</button><button class="btn text" id="me-close">やめる</button></div>
+    </div>
+    <div class="panel stack confirm" id="logout-confirm" hidden>
+      <p style="margin:0">ログアウトします。この端末に置いていた記録の写しも消えます（クラウドの記録は残ります）。</p>
+      <p class="err" id="logout-msg"></p>
+      <div class="row"><button class="btn small" id="logout-yes">ログアウト</button><button class="btn text" id="logout-no">やめる</button></div>
+    </div>
+    <h2 style="margin-top:10px">記録のバックアップ</h2>
+    <p class="hint">ふだんは何もしなくて大丈夫です。念のため手元に残したいときは、記録をコードにして書き出せます。</p>
+    <div class="row"><button class="btn small" id="exp">記録を書き出す</button><button class="btn small" id="imp">記録を読み込む</button><button class="btn text" id="reset">記録をすべて消す</button></div>
+    <div class="panel stack" id="exp-panel" hidden>
+      <p class="hint">下のコードをコピーして、メモやメールなどで保存してください。</p>
+      <textarea id="exp-text" readonly aria-label="書き出したコード"></textarea>
+      <div class="row"><button class="btn small primary" id="exp-copy">コピーする</button><button class="btn text" id="exp-close">閉じる</button><p class="msg" id="exp-msg"></p></div>
+    </div>
+    <div class="panel stack" id="imp-panel" hidden>
+      <p class="hint">書き出したコードを貼り付けてください。今の記録（クラウドの記録も）は、読み込んだ記録に置き換わります。</p>
+      <textarea id="imp-text" aria-label="読み込むコード"></textarea>
+      <div class="row"><button class="btn small primary" id="imp-go">読み込む</button><button class="btn text" id="imp-close">閉じる</button><p class="msg" id="imp-msg"></p></div>
+    </div>
+    <div class="panel stack confirm" id="reset-confirm" hidden>
+      <p style="margin:0">解答記録をすべて消します（クラウドの記録も消えます）。元に戻せません。</p>
+      <div class="row"><button class="btn small" id="reset-yes">消す</button><button class="btn text" id="reset-no">やめる</button></div>
+    </div>
+  </section>
+</div>
+
+<div class="wrap" id="quiz" hidden>
+  <div class="qtop">
+    <button class="btn text" id="quit">中断する</button>
+    <span class="mono" id="q-left" style="font-size:.85rem;color:var(--muted)"></span>
+  </div>
+  <div class="qmeta"><span class="chip" id="q-src"></span><span class="chip due" id="q-due" hidden></span><span class="chip kw" id="q-kw" hidden></span><span class="secname" id="q-sec"></span></div>
+  <p class="stem" id="q-stem"></p>
+  <div id="q-figs" class="stack" hidden></div>
+  <ul class="stmts" id="q-stmts" hidden></ul>
+  <div class="opts" id="q-opts"></div>
+  <section class="panel stack" id="fb" hidden>
+    <p class="verdict" id="fb-verdict"></p>
+    <div class="stack" id="pick" hidden>
+      <p class="sublabel" style="margin:0">この問題を次に出すのは</p>
+      <div class="kwchips" id="pick-chips" role="group" aria-label="この問題を次に出すのは"></div>
+    </div>
+    <div class="expl" id="fb-short"></div>
+    <div><button class="btn small" id="unsure" hidden>自信がなかった（復習に回す）</button></div>
+    <details class="more" id="fb-more"><summary>くわしい解説を見る</summary><div class="body" id="fb-more-body"></div></details>
+  </section>
+  <div class="next" id="nextbar" hidden><div class="in"><p class="note" id="next-note"></p><button class="btn primary" id="next">次の問題</button></div></div>
+</div>
+
+<div class="wrap" id="result" hidden>
+  <header><h1>おつかれさまでした</h1><p class="sub" id="r-sub"></p></header>
+  <section class="panel stack"><div class="big" id="r-rate"></div><p class="hint" id="r-detail"></p></section>
+  <section class="stack" id="r-missed-sec" hidden><h2>今回間違えた問題</h2><ul class="panel missed" id="r-missed"></ul></section>
+  <button class="btn primary" id="r-home">ホームに戻る</button>
+</div>
+
+<script src="../js/config.js"></script>
+<script src="../js/fb.js"></script>
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+/* ---------- sign in → registration → the key → the questions ----------
+   Shares the Firebase project, the accounts and the class codes with the other drill on this site.
+   The questions and the figures are kept encrypted on the web; their key is in the database,
+   and only registered students and the teacher can read it (see firestore.rules). */
+var FB=null,UID=null,USER=null,ME=null,CKEY=null,BOOTED=false,LEAVING=false;
+var gateEl=$("gate");
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+var FBMSG={
+  "auth/invalid-email":"メールアドレスの形が正しくありません。",
+  "auth/missing-password":"パスワードを入れてください。",
+  "auth/missing-email":"メールアドレスを入れてください。",
+  "auth/weak-password":"パスワードは6文字以上にしてください。",
+  "auth/email-already-in-use":"このメールアドレスはもう登録されています。「ログイン」を押してください。",
+  "auth/invalid-credential":"メールアドレスかパスワードが違います。",
+  "auth/invalid-login-credentials":"メールアドレスかパスワードが違います。",
+  "auth/wrong-password":"メールアドレスかパスワードが違います。",
+  "auth/user-not-found":"メールアドレスかパスワードが違います。",
+  "auth/user-disabled":"このアカウントは使えなくなっています。先生に知らせてください。",
+  "auth/too-many-requests":"何度も失敗したため、しばらく待ってからやり直してください。",
+  "auth/network-request-failed":"通信できませんでした。電波の状態を確かめてください。",
+  "auth/popup-blocked":"ログイン用の画面が開けませんでした。ポップアップを許可するか、メールアドレスで登録してください。",
+  "auth/unauthorized-domain":"このアドレスからのログインがまだ許可されていません（先生の設定待ち）。",
+  "auth/operation-not-allowed":"このログイン方法がまだオンになっていません（先生の設定待ち）。",
+  "auth/web-storage-unsupported":"このブラウザの設定ではログインできません。プライベートブラウズをやめるか、別のブラウザで開いてください。",
+  "auth/internal-error":"ログインの途中でうまくいきませんでした。もう一度試してください。",
+  "permission-denied":"権限がありません。先生に知らせてください。",
+  "unavailable":"通信できませんでした。電波の状態を確かめてください。"
+};
+function fbMsg(e,fallback){var c=e&&e.code;return FBMSG[c]||(fallback+(c?"（"+c+"）":""))}
+function val(id){var e=$(id);return e?e.value:""}
+function setMsg(id,t){var e=$(id);if(e)e.textContent=t}
+function busy(on){Array.prototype.forEach.call(gateEl.querySelectorAll("button"),function(b){b.disabled=on})}
+function gate(h){["home","quiz","result"].forEach(function(n){$(n).hidden=true});gateEl.hidden=false;
+  gateEl.innerHTML='<header><h1>血液浄化 国試ドリル</h1><p class="sub">臨床工学技士国試　第16回〜第37回</p></header>'+h}
+function gateWait(msg){gate('<div role="status"><div class="spin" aria-hidden="true"></div><p class="hint" style="text-align:center">'+esc(msg)+'</p></div>')}
+function gateErr(msg){gate('<section class="panel stack"><p class="err">'+esc(msg)+'</p><div class="row"><button type="button" class="btn primary" data-g="retry">もう一度読み込む</button><button type="button" class="btn text" data-g="relogin">ログアウトする</button></div></section>')}
+function gateLogin(){
+  var ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+  var standalone=navigator.standalone===true||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches);
+  gate('<section class="panel stack"><h2>ログイン</h2><p class="hint">先生から聞いたクラスコードで登録した人が使えます。医学系7分野のドリルと同じアカウントで入れます。解いた記録はクラウドに保存され、見られるのはあなたと先生だけです。</p>'+
+    '<button type="button" class="btn primary" data-g="google">Googleアカウントでログイン</button>'+
+    (ios&&standalone?'<p class="hint warnbox">ホーム画面から開いているときは、Googleでのログインがうまくいかないことがあります。そのときは、下のメールアドレスで登録してください。</p>':'')+
+    '<p class="or">またはメールアドレスで</p>'+
+    '<div class="field"><label for="lmail">メールアドレス</label><input id="lmail" type="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false"></div>'+
+    '<div class="field"><label for="lpass">パスワード</label><input id="lpass" type="password" autocomplete="current-password" minlength="6"><small>はじめての人は「はじめて使う」を押すと、このパスワード（6文字以上）で登録されます。</small></div>'+
+    '<p class="err" id="lerr" role="alert"></p><p class="okmsg" id="lok" role="status"></p>'+
+    '<div class="row two"><button type="button" class="btn" data-g="signup">はじめて使う</button><button type="button" class="btn primary" data-g="login">ログイン</button></div>'+
+    '<button type="button" class="btn text" data-g="reset">パスワードを忘れたとき</button></section>');
+}
+function gateJoin(){
+  gate('<section class="panel stack"><h2>はじめに登録します</h2><p class="hint">先生から聞いたクラスコードと、学籍番号・名前を入れてください。学籍番号と名前は、先生が記録を見るときに使います。</p>'+
+    '<div class="field"><label for="jcode">クラスコード</label><input id="jcode" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="16"></div>'+
+    '<div class="field"><label for="jsid">学籍番号</label><input id="jsid" autocomplete="off" maxlength="20"></div>'+
+    '<div class="field"><label for="jname">名前</label><input id="jname" autocomplete="name" maxlength="40"><small>先生が見てわかる名前（例：山田 花子）</small></div>'+
+    '<p class="err" id="jerr" role="alert"></p><button type="button" class="btn primary" data-g="join">登録して始める</button>'+
+    '<p class="hint">ログイン中：'+esc(USER&&USER.email)+'　<button type="button" class="btn text" data-g="relogin">別のアカウントにする</button></p></section>');
+}
+function gateFail(e){
+  var c=(e&&e.code)||"";
+  if(c==="nokey")gateErr("問題データの準備がまだ終わっていません（先生の設定待ち）。しばらくしてから、もう一度読み込んでください。");
+  else if(c==="badkey")gateErr("問題データを開けませんでした。しばらくしてから、もう一度読み込んでください。続くときは先生に知らせてください。");
+  else if(c==="nodata")gateErr("問題データを読み込めませんでした。通信の状態を確かめてください。");
+  else gateErr(navigator.onLine===false?"オフラインのため読み込めません。電波のあるところで開き直してください。":fbMsg(e,"読み込めませんでした。通信の状態を確かめてください。"));
+}
+function b64u(s){s=String(s).replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";var bin=atob(s),a=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return a}
+function getBin(u,fresh){return fetch(u,fresh?{cache:"reload"}:undefined).then(function(r){if(!r.ok)throw {code:"nodata"};return r.arrayBuffer()},function(){throw {code:"nodata"}})}
+function gunzip(u8){
+  if(typeof DecompressionStream==="function"){try{return new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer().then(function(b){return new Uint8Array(b)})}catch(e){}}
+  return Promise.resolve(FB.fx.gunzipSync(u8));
+}
+function decrypt(buf){var u=new Uint8Array(buf);return crypto.subtle.decrypt({name:"AES-GCM",iv:u.slice(0,12)},CKEY,u.slice(12))}
+function loadContent(force){
+  var fx=FB.fx,kref=fx.doc(FB.db,"config","content"),info;
+  gateWait("問題を読み込んでいます…");
+  return fetch("data/content.json",{cache:"no-cache"}).then(function(r){if(!r.ok)throw {code:"nodata"};return r.json()},function(){throw {code:"nodata"}})
+    .then(function(i){info=i;return force?fx.getDocFromServer(kref):fx.getDoc(kref)})
+    .then(function(s){
+      var keys=(s.exists()&&s.data().keys)||{},k=keys[info.kid];
+      if(!k){if(!force)throw {code:"retry"};throw {code:"nokey"}}
+      return Promise.all([crypto.subtle.importKey("raw",b64u(k),{name:"AES-GCM"},false,["decrypt"]),getBin("data/questions.enc",force)]);
+    })
+    .then(function(a){CKEY=a[0];return decrypt(a[1]).then(function(p){return gunzip(new Uint8Array(p))},function(){throw {code:"badkey"}})})
+    .then(function(b){return JSON.parse(new TextDecoder().decode(b))})
+    .then(function(data){BOOTED=true;gateEl.hidden=true;gateEl.textContent="";bootApp(data)},function(e){
+      var c=e&&e.code;
+      if(!force&&(c==="retry"||c==="badkey"))return loadContent(true);   // an old key or old data on this device: ask the server
+      throw e;
+    });
+}
+function enter(u,force){
+  USER=u;UID=u.uid;gateWait("読み込んでいます…");
+  var fx=FB.fx;
+  fx.getDoc(fx.doc(FB.db,"members",UID)).then(function(s){
+    if(!s.exists()){gateJoin();return}
+    ME=s.data();return loadContent(force);
+  }).catch(gateFail);
+}
+function join(el){
+  var code=val("jcode").toUpperCase().replace(/[\s\-‐－ー]/g,""),sid=val("jsid").trim(),name=val("jname").trim();
+  if(!code||!sid||!name){setMsg("jerr","クラスコード・学籍番号・名前をすべて入れてください。");return}
+  if(!/^[A-Z0-9]{4,16}$/.test(code)){setMsg("jerr","クラスコードは英字と数字です。先生から聞いたとおりに入れてください。");return}
+  if(navigator.onLine===false){setMsg("jerr","オフラインのため登録できません。電波のあるところでやり直してください。");return}
+  setMsg("jerr","");busy(true);el.textContent="登録しています…";
+  var fx=FB.fx,email=(USER&&USER.email)||"";
+  fx.setDoc(fx.doc(FB.db,"members",UID),{code:code,sid:sid,name:name,email:email,joinedAt:fx.serverTimestamp()}).then(function(){
+    ME={code:code,sid:sid,name:name,email:email};loadContent().catch(gateFail);
+  },function(e){
+    busy(false);el.textContent="登録して始める";
+    setMsg("jerr",e&&e.code==="permission-denied"?"クラスコードが違うか、受付が終わっています。先生に確かめてください。":fbMsg(e,"登録できませんでした。"));
+  });
+}
+function emailAuth(isNew){
+  var fx=FB.fx,m=val("lmail").trim(),p=val("lpass");
+  if(!m||!p){setMsg("lerr","メールアドレスとパスワードを入れてください。");return}
+  if(isNew&&p.length<6){setMsg("lerr","パスワードは6文字以上にしてください。");return}
+  setMsg("lerr","");setMsg("lok","");busy(true);
+  (isNew?fx.createUserWithEmailAndPassword:fx.signInWithEmailAndPassword)(FB.auth,m,p).catch(function(e){busy(false);setMsg("lerr",fbMsg(e,isNew?"登録できませんでした。":"ログインできませんでした。"))});
+}
+var beforeLeave=function(){return Promise.resolve()};   // set by the app: sends what is still waiting
+function logout(){
+  var fx=FB.fx;LEAVING=true;
+  beforeLeave().then(function(){return fx.signOut(FB.auth)}).then(function(){return fx.terminate(FB.db)}).then(function(){return fx.clearIndexedDbPersistence(FB.db)})
+    .catch(function(){}).then(function(){location.replace(location.pathname)});
+}
+var GACT={
+  google:function(){var fx=FB.fx;setMsg("lerr","");busy(true);fx.signInWithPopup(FB.auth,new fx.GoogleAuthProvider()).catch(function(e){busy(false);if(e&&(e.code==="auth/popup-closed-by-user"||e.code==="auth/cancelled-popup-request"))return;setMsg("lerr",fbMsg(e,"Googleでログインできませんでした。"))})},
+  login:function(){emailAuth(false)},
+  signup:function(){emailAuth(true)},
+  reset:function(){var m=val("lmail").trim();if(!m){setMsg("lerr","先にメールアドレスを入れてください。");return}setMsg("lerr","");
+    FB.fx.sendPasswordResetEmail(FB.auth,m).then(function(){setMsg("lok","パスワードを決め直すためのメールを送りました。届かないときは、迷惑メールのフォルダも見てください。")},function(e){setMsg("lerr",fbMsg(e,"メールを送れませんでした。"))})},
+  join:function(el){join(el)},
+  retry:function(){if(USER)enter(USER,true);else location.reload()},
+  relogin:function(){logout()}
+};
+gateEl.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-g]");if(!b||b.disabled)return;var f=GACT[b.getAttribute("data-g")];if(f)f(b)});
+gateEl.addEventListener("keydown",function(e){
+  if(e.key!=="Enter")return;var id=e.target&&e.target.id;
+  if(id==="lpass"||id==="lmail"){e.preventDefault();emailAuth(false)}
+  else if(id==="jcode"||id==="jsid"||id==="jname"){e.preventDefault();var b=gateEl.querySelector('[data-g="join"]');if(b&&!b.disabled)join(b)}
+});
+function fbInit(){
+  var C=window.KOKUSHI_CONFIG,fx=window.FBX;
+  if(!fx||!C||!C.firebase||!C.firebase.apiKey||String(C.firebase.apiKey).indexOf("YOUR_")===0)return false;
+  var fapp=fx.initializeApp(C.firebase),db;
+  try{db=fx.initializeFirestore(fapp,{localCache:fx.persistentLocalCache({tabManager:fx.persistentMultipleTabManager()})})}
+  catch(e){db=fx.initializeFirestore(fapp,{localCache:fx.memoryLocalCache()})}
+  FB={app:fapp,auth:fx.getAuth(fapp),db:db,fx:fx};return true;
+}
+
+/* ---------- the drill itself (starts once the questions are open) ---------- */
+function bootApp(DATA){
+
+var Q=DATA.questions, CIRC="①②③④⑤";
+var KEY="ketsueki-fb-v1:"+UID;
+var GAP_WRONG=4, GAPS=[4,12,30], DAYS=[1,3,7,14,30];
+/* days until a settled question comes back, by level; level 2 = first correct answer, level 1 = relearned after a mistake */
+var SEQ={std:[1,3,7,14,30],week:[3,7,14,30,60],month:[7,30,60,90,180]}, NEVER=9999999;
+var byId={}; Q.forEach(function(q,i){byId[q.id]=i;q.key=q.part+"|"+q.sec});
+var PARTS=[]; Q.forEach(function(q){var p=PARTS.filter(function(x){return x.name===q.part})[0];if(!p){p={name:q.part,secs:[]};PARTS.push(p)}if(p.secs.indexOf(q.sec)<0)p.secs.push(q.sec)});
+var SECKEYS=[];PARTS.forEach(function(p){p.secs.forEach(function(s){SECKEYS.push(p.name+"|"+s)})});
+/* 出題範囲: bit 1 = 血液浄化のみ, 2 = 第20回以降, 4 = 計算なし (q.g) */
+var SCOPES={all:{bit:0,hint:"血液浄化の分野の全問です。"},only:{bit:1,hint:"腎臓のしくみ・腎疾患や計算問題などを除き、血液浄化そのものの問題にしぼります。"},r20:{bit:2,hint:"「血液浄化のみ」のうち、第20回以降の問題にしぼります。"},nocalc:{bit:4,hint:"計算問題を除きます。"}};
+function inS(q){var b=SCOPES[store.prefs.scope]?SCOPES[store.prefs.scope].bit:0;return !b||((q.g||0)&b)>0}
+
+/* ---------- storage ---------- */
+var store={rec:{},session:null,days:{},resetT:0,sesT:0,prefsT:0,prefs:{off:[],scope:"all",mode:"todo",order:"seq",limit:"20",kw:"",kwLabel:"",kwin:"q",kwInSec:false,gap:"std"}};
+function load(){try{var s=JSON.parse(localStorage.getItem(KEY)||"null");if(s&&s.rec){store.rec=s.rec;store.session=s.session||null;store.days=s.days||{};store.resetT=+s.resetT||0;store.sesT=+s.sesT||0;store.prefsT=+s.prefsT||0;if(s.prefs){for(var k in s.prefs)store.prefs[k]=s.prefs[k]}}}catch(e){}var t0=today()-120;for(var dk in store.days){if(+dk<t0)delete store.days[dk]}fixPrefs();migrate(store.rec,"std")}
+function fixPrefs(){var p=store.prefs;if(!SEQ[p.gap]&&p.gap!=="never")p.gap="std";if(!SCOPES[p.scope])p.scope="all";if(!Array.isArray(p.off))p.off=[];p.off=p.off.filter(function(s){return SECKEYS.indexOf(s)>=0});delete p.secs}
+function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}}
+function save(){stampChanges();saveLocal();cloudSoon()}
+function rec(id){return store.rec[id]||{n:0,w:0,s:0}}
+function need(w){return w===0?1:Math.min(w,3)}
+function dayOf(ms){var d=new Date(ms);return Math.floor((ms-d.getTimezoneOffset()*60000)/86400000)}
+function today(){return dayOf(Date.now())}
+function dueDay(r){return r.due!=null?r.due:dayOf(r.t||0)+1}
+function gapOf(lv,g){g=g||store.prefs.gap;if(g==="never")return NEVER;var s=SEQ[g]||SEQ.std;return s[Math.max(1,Math.min(lv||1,s.length))-1]}
+function dueFrom(d0,days){return days>=NEVER?NEVER:d0+days}
+function dayLabel(d){return d>=NEVER?"出さない":({1:"明日",3:"3日後",7:"1週間後",14:"2週間後",30:"1か月後",60:"2か月後",90:"3か月後",180:"半年後"})[d]||(d+"日後")}
+function dateStr(day){var t=new Date(day*86400000);return (t.getUTCMonth()+1)+"/"+t.getUTCDate()}
+function dueNote(r){return r.due>=NEVER?"定着。この問題は「未回答と復習」にはもう出しません。":"定着。次に出るのは "+dayLabel(r.due-today())+"（"+dateStr(r.due)+"）です。"}
+/* give settled records a start day so the interval setting can be changed later; old records were scheduled with SEQ.std */
+function migrate(recs,g){var t=today();for(var id in recs){var r=recs[id];if(!(r.lv>0)||r.d0!=null)continue;if((r.due||0)>=NEVER){r.pk=1;r.d0=t}else{r.d0=(r.due||0)-gapOf(r.lv,g);r.pk=0}}}
+function regap(){for(var id in store.rec){var r=store.rec[id];if(r.lv>0&&!r.pk&&r.d0!=null){var nd=dueFrom(r.d0,gapOf(r.lv));if(nd!==r.due){r.due=nd;r.m=Date.now()}}}}
+function status(id){var r=rec(id);if(!r.n)return "new";if(r.s<need(r.w))return "due";return dueDay(r)<=today()?"due":"ok"}
+
+/* ---------- helpers ---------- */
+function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function show(name){["home","quiz","result"].forEach(function(n){$(n).hidden=n!==name});window.scrollTo(0,0)}
+function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
+function examNo(id){var m=id.match(/第(\d+)回 (午前|午後) 問題(\d+)/);return m?(+m[1])*1000+(m[2]==="午後"?500:0)+(+m[3]):0}
+function radio(name){return document.querySelector("input[name="+name+"]:checked").value}
+function count(qs){var c={ok:0,due:0,"new":0};qs.forEach(function(q){c[status(q.id)]++});return c}
+function bar(c,total){var b=el("div","bar");var a=el("i","b-ok");a.style.width=(c.ok/total*100)+"%";var d=el("i","b-due");d.style.width=(c.due/total*100)+"%";b.appendChild(a);b.appendChild(d);return b}
+
+/* ---------- home ---------- */
+function secBoxes(){return Array.prototype.slice.call(document.querySelectorAll("#parts input[data-key]"))}
+function selectedSecs(){return secBoxes().filter(function(c){return c.checked}).map(function(c){return c.getAttribute("data-key")})}
+function syncParts(){PARTS.forEach(function(p,i){var bs=secBoxes().filter(function(c){return c.getAttribute("data-part")===String(i)});var n=bs.filter(function(c){return c.checked}).length;var pc=$("part-"+i);if(!pc)return;pc.checked=n===bs.length;pc.indeterminate=n>0&&n<bs.length})}
+function onSel(){var vis={},off=[];secBoxes().forEach(function(c){var k=c.getAttribute("data-key");vis[k]=1;if(!c.checked)off.push(k)});store.prefs.off=store.prefs.off.filter(function(k){return !vis[k]}).concat(off);save();syncParts();renderStart()}
+function pool(){
+  var secs=selectedSecs(),mode=radio("mode"),kw=parseKw(store.prefs.kw),insec=!!store.prefs.kwInSec,qs;
+  if(kw.length){buildIdx();qs=Q.filter(function(q,i){return inS(q)&&(!insec||secs.indexOf(q.key)>=0)&&kwHit(i,kw)})}
+  else qs=Q.filter(function(q){return inS(q)&&secs.indexOf(q.key)>=0});
+  var ids=qs.map(function(q){return q.id});
+  if(mode==="todo")ids=ids.filter(function(id){return status(id)!=="ok"});
+  if(mode==="weak")ids=ids.filter(function(id){return rec(id).w>0});
+  return {ids:ids,mode:mode,kw:kw.length?(store.prefs.kwLabel||store.prefs.kw).trim():"",terms:kw,qs:qs,total:qs.length,insec:insec};
+}
+
+/* ---------- keyword search ---------- */
+var KW_CHIPS=[["抗凝固薬","抗凝固、ヘパリン、ナファモスタット、アルガトロバン"],["中空糸","中空糸"],["気泡・空気","気泡、空気"],["透析液","透析液"],["水処理","水処理、エンドトキシン、逆浸透"],["腹膜透析","腹膜透析、CAPD"],["HDF","HDF、血液透析濾過、血液濾過透析"],["血漿交換","血漿交換、DFPP、二重濾過"],["吸着","吸着"],["クリアランス","クリアランス"],["Kt/V","Kt/V"],["除水","除水"],["シャント・穿刺","シャント、バスキュラーアクセス、穿刺"],["貧血","貧血、エリスロポエチン"],["カリウム","カリウム、K⁺"],["不均衡症候群","不均衡"],["アミロイド","アミロイド、β2"],["感染","感染"],["GFR","GFR、糸球体濾過"]];
+var IDX=null,kwTimer=null;
+/* normalize one character: full/half width, case, hiragana→katakana, drop spaces */
+function nchar(ch){var n=ch.normalize?ch.normalize("NFKC"):ch;n=n.toLowerCase();var o="";for(var i=0;i<n.length;i++){var c=n.charCodeAt(i);if(c>=0x3041&&c<=0x3096)c+=0x60;o+=String.fromCharCode(c)}return o.replace(/\s+/g,"")}
+/* normalized string plus a map back to positions in the original text (for highlighting) */
+function nmap(s){var out="",map=[];for(var i=0;i<s.length;){var ch=String.fromCodePoint(s.codePointAt(i)),n=nchar(ch);for(var k=0;k<n.length;k++){out+=n[k];map.push(i)}i+=ch.length}map.push(s.length);return {s:out,m:map}}
+function norm(s){s=String(s||"");if(s.normalize)s=s.normalize("NFKC");return s.toLowerCase().replace(/[ぁ-ゖ]/g,function(c){return String.fromCharCode(c.charCodeAt(0)+0x60)}).replace(/\s+/g,"")}
+function parseKw(raw){return String(raw||"").replace(/\s*([、，,|｜])\s*/g,"$1").split(/[\s　]+/).map(function(t){return t.split(/[、，,|｜]/).map(norm).filter(Boolean)}).filter(function(a){return a.length})}
+function explText(q){var ex=(q.short||[]).slice();if(q.note)ex.push(q.note);(q.more||[]).forEach(function(m){if(m.k==="h"||m.k==="p")ex.push(m.t);else if(m.k==="tbl")m.rows.forEach(function(r){r.forEach(function(c){ex.push(typeof c==="string"?c:c.t)})})});return ex.join("\n")}
+function buildIdx(){if(IDX)return;IDX=Q.map(function(q){var F=[{w:"問題文",t:q.stem},{w:"選択肢",t:q.stmts.concat(q.opts).join("\n")},{w:"分野名",t:q.sec},{w:"解説",t:explText(q)}];F.forEach(function(f){f.n=norm(f.t)});return F})}
+/* every space-separated term must be found (any of its 、-separated alternatives); returns the first hit or null */
+function kwHit(i,terms){
+  var all=store.prefs.kwin==="all",F=IDX[i],first=null;
+  for(var a=0;a<terms.length;a++){
+    var hit=null;
+    for(var b=0;b<F.length&&!hit;b++){if(!all&&F[b].w==="解説")continue;for(var c=0;c<terms[a].length;c++){if(F[b].n.indexOf(terms[a][c])>=0){hit={f:F[b],term:terms[a][c]};break}}}
+    if(!hit)return null;if(!first)first=hit;
+  }
+  return first;
+}
+function markInto(box,text,alts){
+  var nm=nmap(text),r=[];
+  alts.forEach(function(t){var p=0;while(t&&(p=nm.s.indexOf(t,p))>=0){r.push([nm.m[p],nm.m[p+t.length]]);p+=t.length}});
+  r.sort(function(x,y){return x[0]-y[0]||y[1]-x[1]});var pos=0;
+  r.forEach(function(x){if(x[0]<pos)return;if(x[0]>pos)box.appendChild(document.createTextNode(text.slice(pos,x[0])));box.appendChild(el("mark",null,text.slice(x[0],x[1])));pos=x[1]});
+  if(pos<text.length)box.appendChild(document.createTextNode(text.slice(pos)));
+}
+function snippet(f,term){var nm=nmap(f.t),p=nm.s.indexOf(term);if(p<0)return f.t.slice(0,60);var a=nm.m[p],b=nm.m[p+term.length],s=Math.max(0,a-20),e=Math.min(f.t.length,b+40);return (s>0?"…":"")+f.t.slice(s,e).replace(/\n/g," / ")+(e<f.t.length?"…":"")}
+function setKw(v,label){$("kw").value=v;store.prefs.kw=v;store.prefs.kwLabel=label||"";save();renderStart()}
+function renderKw(p){
+  var has=!!p.kw,secs=selectedSecs();
+  $("kw-clear").hidden=!has;$("sec-note").hidden=!(has&&!p.insec);
+  buildIdx();var box=$("kw-chips");box.textContent="";var cur=norm(store.prefs.kw);
+  KW_CHIPS.forEach(function(c){
+    var t=parseKw(c[1]),cnt=0;Q.forEach(function(q,i){if(inS(q)&&(!p.insec||secs.indexOf(q.key)>=0)&&kwHit(i,t))cnt++});
+    if(!cnt)return;
+    var on=cur===norm(c[1]),b=el("button","kwchip");b.type="button";b.setAttribute("aria-pressed",String(on));
+    b.appendChild(document.createTextNode(c[0]));b.appendChild(el("span","n",String(cnt)));
+    b.addEventListener("click",function(){if(on)setKw("","");else setKw(c[1],c[0])});box.appendChild(b);
+  });
+  var st=$("kw-stat");st.hidden=!has;st.textContent="";
+  if(has){var cc=count(p.qs);st.appendChild(document.createTextNode("一致 "+p.total+" 問"));if(p.total)st.appendChild(el("span",null,"　未回答 "+cc["new"]+" ・ 復習待ち "+cc.due+" ・ 定着 "+cc.ok))}
+  var res=$("kw-res");res.hidden=!has||!p.total;$("kw-sum").textContent="一致した "+p.total+" 問を一覧で見る";
+  if(has&&res.open)renderHits(p);else $("kw-hits").textContent="";
+}
+function renderHits(p){
+  var ul=$("kw-hits"),alts=[];ul.textContent="";p.terms.forEach(function(a){alts=alts.concat(a)});
+  p.qs.forEach(function(q){
+    var i=byId[q.id],h=kwHit(i,p.terms),li=el("li"),r=rec(q.id);
+    li.appendChild(el("span","src",q.id+"　"+q.sec+(r.w?"　×"+r.w:"")));
+    var st=el("p","st");markInto(st,q.stem.split("\n").pop(),alts);li.appendChild(st);
+    if(h&&h.f.w!=="問題文"){var w=el("p","where");w.appendChild(el("b",null,h.f.w));markInto(w,h.f.w==="分野名"?h.f.t:snippet(h.f,h.term),alts);li.appendChild(w)}
+    ul.appendChild(li);
+  });
+}
+function renderHome(){
+  var QS=Q.filter(inS),c=count(QS);
+  $("t-ok").textContent=c.ok;$("t-due").textContent=c.due;$("t-new").textContent=c["new"];
+  var bars=$("t-bar").children;bars[0].style.width=(c.ok/QS.length*100)+"%";bars[1].style.width=(c.due/QS.length*100)+"%";
+  renderScope(QS);
+  var box=$("parts"),openSet={};Array.prototype.forEach.call(box.querySelectorAll("details"),function(d){openSet[d.getAttribute("data-i")]=d.open});
+  box.textContent="";var off=store.prefs.off;
+  PARTS.forEach(function(p,i){
+    var pq=QS.filter(function(q){return q.part===p.name}),pc=count(pq);if(!pq.length)return;
+    var d=el("details","part");d.setAttribute("data-i",String(i));d.open=!!openSet[i]||PARTS.length===1;
+    var sm=el("summary");var cb=el("input");cb.type="checkbox";cb.id="part-"+i;cb.setAttribute("aria-label",p.name+" をすべて選ぶ");
+    cb.addEventListener("click",function(e){e.stopPropagation()});
+    cb.addEventListener("change",function(){secBoxes().forEach(function(x){if(x.getAttribute("data-part")===String(i))x.checked=cb.checked});onSel()});
+    sm.appendChild(cb);sm.appendChild(el("span","name",p.name));sm.appendChild(el("span","cnt",pc.ok+" / "+pq.length));sm.appendChild(el("span","chev"));sm.appendChild(bar(pc,pq.length));d.appendChild(sm);
+    var list=el("div","secs");
+    p.secs.forEach(function(s,j){
+      var key=p.name+"|"+s,qs=pq.filter(function(q){return q.sec===s}),sc=count(qs);if(!qs.length)return;
+      var lab=el("label","sec");var sb=el("input");sb.type="checkbox";sb.id="sec-"+i+"-"+j;sb.setAttribute("data-key",key);sb.setAttribute("data-part",String(i));sb.checked=off.indexOf(key)<0;
+      sb.addEventListener("change",onSel);
+      lab.appendChild(sb);lab.appendChild(el("span","name",s));lab.appendChild(el("span","cnt",sc.ok+" / "+qs.length));lab.appendChild(bar(sc,qs.length));list.appendChild(lab);
+    });
+    d.appendChild(list);box.appendChild(d);
+  });
+  syncParts();
+  $("mode-"+store.prefs.mode).checked=true;$("order-"+store.prefs.order).checked=true;($("limit-"+store.prefs.limit)||$("limit-20")).checked=true;
+  $("kw").value=store.prefs.kw||"";($("kwin-"+store.prefs.kwin)||$("kwin-q")).checked=true;$("kw-insec").checked=!!store.prefs.kwInSec;
+  ($("gap-"+store.prefs.gap)||$("gap-std")).checked=true;
+  $("gap-hint").textContent=({std:"正解すると3日後に「未回答と復習」へ戻り、続けて正解するたびに 1週間 → 2週間 → 1か月 と延びます。",
+    week:"正解すると1週間後に戻り、続けて正解するたびに 2週間 → 1か月 → 2か月 と延びます。",
+    month:"正解すると1か月後に戻り、続けて正解するたびに 2か月 → 3か月 → 半年 と延びます。",
+    never:"正解した問題は「未回答と復習」に戻りません。もう一度解くときは「全部解き直す」か「間違えた問題」を選びます。"})[store.prefs.gap]+
+    "これまでに正解した問題にも、この設定が使われます。解いた直後に、その問題だけ変えることもできます。";
+  var ses=store.session;
+  $("resume").hidden=!(ses&&ses.queue&&ses.queue.length);
+  if(!$("resume").hidden)$("resume-text").textContent="残り "+ses.queue.length+" 問（"+ses.done+" 問解答済み）";
+  var weak=QS.filter(function(q){return rec(q.id).w>0}).sort(function(a,b){return rec(b.id).w-rec(a.id).w}).slice(0,8);
+  $("weak-sec").hidden=!weak.length;var ul=$("weak");ul.textContent="";
+  weak.forEach(function(q){var li=el("li");li.appendChild(el("span","x","×"+rec(q.id).w));li.appendChild(el("span","src",q.id));li.appendChild(el("span","st",q.stem.split("\n").pop()));ul.appendChild(li)});
+  renderStart();
+}
+function renderStart(){
+  var p=pool(),n=p.ids.length,lim=+radio("limit"),msg,mm=lim&&lim<n?lim:n;
+  renderKw(p);
+  if(p.kw){
+    if(p.insec&&!selectedSecs().length)msg="分野を1つ以上選ぶか、「分野の中だけで探す」を外してください。";
+    else if(!p.total)msg="キーワードに一致する問題はありません。別の言葉にするか、「解説も含める」を試してください。";
+    else if(n)msg="キーワードに一致した "+p.total+" 問"+(p.mode==="todo"?"（うち未回答と復習 "+n+" 問）":p.mode==="weak"?"（うち間違えた問題 "+n+" 問）":"")+"から "+mm+" 問を出します。";
+    else if(p.mode==="todo")msg="一致した "+p.total+" 問に、今日解く問題はありません。「全部解き直す」にすると全問を出せます。";
+    else msg="一致した "+p.total+" 問に、間違えた問題はまだありません。";
+  }
+  else if(!selectedSecs().length)msg="分野を1つ以上選んでください。";
+  else if(n){var m=lim&&lim<n?lim:n;msg="対象 "+n+" 問のうち "+m+" 問を出します。間違えた問題は数問あとにもう一度出ます。"}
+  else if(p.mode==="todo")msg=store.prefs.gap==="never"?"選んだ分野に、未回答と復習の問題はありません。正解した問題は「出さない」設定です。「全部解き直す」にすると全問を出せます。":"選んだ分野に、今日解く問題はありません。定着した問題は日をおいて復習に戻ってきます。";
+  else if(p.mode==="weak")msg="選んだ分野に、間違えた問題はまだありません。";
+  else msg="";
+  $("start-hint").textContent=msg;$("start").disabled=!n;
+}
+function start(){
+  var p=pool();if(!p.ids.length)return;
+  var order=radio("order"),lim=+radio("limit"),ids=p.ids.slice();
+  var seq=function(a,b){return SECKEYS.indexOf(Q[byId[a]].key)-SECKEYS.indexOf(Q[byId[b]].key)||examNo(a)-examNo(b)};
+  if(order==="rand")shuffle(ids);else ids.sort(seq);
+  if(p.mode==="weak")ids.sort(function(a,b){return rec(b).w-rec(a).w});
+  else if(p.mode==="todo"){var d=ids.filter(function(id){return status(id)==="due"}),nw=ids.filter(function(id){return status(id)!=="due"});ids=d.concat(nw)}
+  if(lim&&ids.length>lim)ids=ids.slice(0,lim);
+  store.session={queue:ids,done:0,right:0,missed:[],carry:0,kw:p.kw||null};save();
+  show("quiz");renderQ();
+}
+
+/* ---------- quiz ---------- */
+var answered=false,base=null;
+function current(){return Q[byId[store.session.queue[0]]]}
+function renderQ(){
+  var ses=store.session;if(!ses||!ses.queue.length){finish();return}
+  var q=current(),r=rec(q.id);answered=false;base=null;
+  $("q-left").textContent="残り "+ses.queue.length+" 問";
+  $("q-src").textContent=q.id;$("q-sec").textContent=q.sec;
+  $("q-kw").hidden=!ses.kw;if(ses.kw)$("q-kw").textContent="キーワード "+ses.kw;
+  $("q-due").hidden=!r.n;if(r.n)$("q-due").textContent=r.w?"復習　これまで ×"+r.w+" 回":"復習";
+  $("q-stem").textContent=q.stem;
+  var figs=$("q-figs");figs.textContent="";figs.hidden=!(q.qimgs&&q.qimgs.length);
+  (q.qimgs||[]).forEach(function(n){figs.appendChild(fig(n,"問題の図"))});
+  var st=$("q-stmts");st.textContent="";st.hidden=!q.stmts.length;
+  q.stmts.forEach(function(s,i){var li=el("li");li.appendChild(el("b",null,"abcde"[i]));li.appendChild(el("span",null,s));st.appendChild(li)});
+  var box=$("q-opts");box.textContent="";
+  q.opts.forEach(function(o,i){
+    var b=el("button","opt");b.type="button";b.appendChild(el("span","no",String(i+1)));b.appendChild(el("span",null,o));b.appendChild(el("span","mark"));
+    b.addEventListener("click",function(){answer(i+1)});box.appendChild(b);
+  });
+  $("fb").hidden=true;$("nextbar").hidden=true;window.scrollTo(0,0);
+}
+/* the figures are stored encrypted: fetch, decrypt, show (kept in memory for this visit) */
+var IMGC={};
+function imgFetch(name,fresh){return fetch("img/"+name.replace(/\.png$/,".enc"),fresh?{cache:"reload"}:undefined).then(function(r){if(!r.ok)throw new Error("img");return r.arrayBuffer()}).then(decrypt)}
+function imgURL(name){
+  if(!IMGC[name]){IMGC[name]=imgFetch(name).catch(function(){return imgFetch(name,true)}).then(function(p){return URL.createObjectURL(new Blob([p],{type:"image/png"}))});IMGC[name].catch(function(){delete IMGC[name]})}
+  return IMGC[name];
+}
+function fig(name,alt){var f=el("figure");var im=el("img");im.alt=alt||"解説の図";f.appendChild(im);imgURL(name).then(function(u){im.src=u},function(){im.remove();f.appendChild(el("p","hint","図を読み込めませんでした（通信の状態を確かめてください）。"))});return f}
+function isRight(q,n){return n===q.ans||(q.alts||[]).indexOf(n)>=0}
+/* kind: "ok" | "ng" | "unsure" — always recomputed from the snapshot taken before this answer */
+function apply(q,kind){
+  var ses=store.session,r=JSON.parse(JSON.stringify(base.rec)),note="",settled=false;
+  ses.queue=base.queue.slice();ses.done=base.done+1;ses.right=base.right+(kind==="ok"?1:0);ses.missed=base.missed.slice();ses.carry=base.carry;
+  r.n++;r.t=Date.now();
+  if(kind==="ok")r.s++;else{r.s=0;r.lv=0;if(kind==="ng"){r.w++;if(ses.missed.indexOf(q.id)<0)ses.missed.push(q.id)}else r.u=(r.u||0)+1}
+  r.pk=0;
+  if(r.s>=need(r.w)){
+    var lv=r.lv||0;if(!lv&&r.w===0)lv=1;lv=Math.min(lv+1,DAYS.length);r.lv=lv;r.d0=today();r.due=dueFrom(r.d0,gapOf(lv));
+    note=dueNote(r);settled=true;
+  }else{
+    r.due=0;
+    var gap=kind==="ok"?GAPS[Math.min(r.s,GAPS.length-1)]:GAP_WRONG;
+    if(ses.queue.length>=2){var at=Math.min(gap,ses.queue.length);ses.queue.splice(at,0,q.id);note=(at===ses.queue.length-1&&gap>at?"このあと最後に":"約 "+at+" 問あとに")+"もう一度出ます"+(kind==="ok"?"（あと "+(need(r.w)-r.s)+" 回正解で定着）":"")+"。"}
+    else{ses.carry++;note="この問題は「復習待ち」として次回また出ます。"}
+  }
+  store.rec[q.id]=r;save();
+  $("next-note").textContent=note;$("next").textContent=ses.queue.length?"次の問題":"結果を見る";
+  return settled;
+}
+/* after a settling answer: let the learner choose when this question comes back */
+function renderPick(q,settled){
+  var box=$("pick"),chips=$("pick-chips");chips.textContent="";box.hidden=!settled;if(!settled)return;
+  var r=store.rec[q.id],def=gapOf(r.lv),cur=r.due>=NEVER?NEVER:r.due-today();
+  var opts=[1,3,7,14,30,NEVER];if(opts.indexOf(def)<0)opts.push(def);opts.sort(function(a,b){return a-b});
+  opts.forEach(function(d){
+    var b=el("button","kwchip");b.type="button";b.setAttribute("aria-pressed",String(d===cur));
+    b.appendChild(document.createTextNode(dayLabel(d)));if(d===def)b.appendChild(el("span","n","設定"));
+    b.addEventListener("click",function(){var x=store.rec[q.id];x.pk=d===def?0:1;x.due=d===def?dueFrom(x.d0,def):(d>=NEVER?NEVER:today()+d);x.m=Date.now();save();$("next-note").textContent=dueNote(x);renderPick(q,true)});
+    chips.appendChild(b);
+  });
+}
+function answer(n){
+  if(answered)return;answered=true;
+  var ses=store.session,q=current(),ok=isRight(q,n);
+  var dd=store.days[today()]||(store.days[today()]=[0,0]);dd[0]++;if(ok)dd[1]++;
+  var MORE=(store.prefs.scope==="r20"&&q.m20)||q.more;
+  var rest=ses.queue.slice(1);
+  base={rec:rec(q.id),queue:rest,done:ses.done,right:ses.right,missed:ses.missed.slice(),carry:ses.carry};
+  var settled=apply(q,ok?"ok":"ng");renderPick(q,settled);
+  var btns=$("q-opts").children;
+  for(var i=0;i<btns.length;i++){btns[i].disabled=true;
+    if(isRight(q,i+1)){btns[i].classList.add("correct");btns[i].lastChild.textContent="正答"}
+    else if(i+1===n){btns[i].classList.add("wrong");btns[i].lastChild.textContent="あなたの解答"}}
+  var v=$("fb-verdict");v.className="verdict "+(ok?"ok":"ng");v.textContent=ok?"正解":"不正解";
+  v.appendChild(el("small",null,"正答 "+CIRC[q.ans-1]+(q.note?" "+q.note:"")));
+  var sh=$("fb-short");sh.textContent="";var hasOX=false;
+  q.short.forEach(function(t){var e=line(t);if(e.classList.contains("ox"))hasOX=true;sh.appendChild(e)});
+  var more=$("fb-more"),mb=$("fb-more-body");mb.textContent="";more.hidden=!MORE.length;more.open=!hasOX&&MORE.length>0;
+  MORE.forEach(function(m){
+    if(m.k==="h")mb.appendChild(el("h3",null,m.t));
+    else if(m.k==="p")mb.appendChild(line(m.t));
+    else if(m.k==="img")mb.appendChild(fig(m.src));
+    else if(m.k==="tbl")mb.appendChild(table(m.rows));
+  });
+  var u=$("unsure");u.hidden=!ok;u.disabled=false;
+  u.onclick=function(){u.hidden=true;var d2=store.days[today()];if(d2&&d2[1]>0)d2[1]--;apply(q,"unsure");renderPick(q,false)};
+  $("fb").hidden=false;$("nextbar").hidden=false;
+  $("fb").scrollIntoView({block:"nearest",behavior:"smooth"});
+}
+function line(t){
+  var m=t.match(/^([0-9a-eA-E１-５～〜・、,]{1,12})\s*([○×])((?:（[^）]*）)?)[　\s]+([\s\S]+)$/);
+  if(m){var d=el("div","ox "+(m[2]==="○"?"o":"x"));d.appendChild(el("span","tag",m[1]+" "+m[2]));var p=el("p");if(m[3])p.appendChild(el("span","lead",m[3]));p.appendChild(document.createTextNode(m[4]));d.appendChild(p);return d}
+  var p2=el("p"),k=t.match(/^([^　\s。、：]{1,10})　([\s\S]+)$/);
+  if(k){p2.appendChild(el("span","lead",k[1]));p2.appendChild(document.createTextNode(k[2]))}else p2.textContent=t;
+  return p2;
+}
+function table(rows){
+  var w=el("div","tblwrap"),t=el("table");
+  rows.forEach(function(r,i){var tr=el("tr");r.forEach(function(c){var cell=el(i===0?"th":"td",null,typeof c==="string"?c:c.t);if(typeof c!=="string")cell.colSpan=c.s;tr.appendChild(cell)});t.appendChild(tr)});
+  w.appendChild(t);return w;
+}
+function finish(){
+  var ses=store.session||{done:0,right:0,missed:[],carry:0};
+  $("r-sub").textContent=(ses.kw?"キーワード「"+ses.kw+"」で ":"")+ses.done+" 回解答しました（復習の出題を含む）";
+  $("r-rate").textContent=ses.done?Math.round(ses.right/ses.done*100)+"%":"–";
+  $("r-detail").textContent="正解 "+ses.right+" ／ それ以外 "+(ses.done-ses.right)+(ses.carry?"　・　復習待ち "+ses.carry+" 問は次回また出ます":"");
+  var ul=$("r-missed");ul.textContent="";$("r-missed-sec").hidden=!ses.missed.length;
+  ses.missed.forEach(function(id){var q=Q[byId[id]];var li=el("li");li.appendChild(el("span","src",id+"　これまで ×"+rec(id).w+" 回"));li.appendChild(document.createTextNode(q.stem.split("\n").pop()));ul.appendChild(li)});
+  store.session=null;save();show("result");
+}
+
+/* ---------- export / import ---------- */
+function shortId(id){var m=id.match(/第(\d+)回 (午前|午後) 問題(\d+)/);return m[1]+(m[2]==="午前"?"A":"P")+m[3]}
+var fromShort={};Q.forEach(function(q){fromShort[shortId(q.id)]=q.id});
+function exportCode(){var o={};for(var id in store.rec){if(!(id in byId))continue;var r=store.rec[id];o[shortId(id)]=[r.n,r.w,r.s,r.lv||0,dueDay(r),r.u||0]}return "KD1:"+btoa(JSON.stringify(o))}
+function importCode(code){
+  code=code.replace(/\s+/g,"");if(code.indexOf("KD1:")!==0)throw new Error("format");
+  var o=JSON.parse(atob(code.slice(4))),out={},n=0;
+  for(var k in o){var id=fromShort[k],a=o[k];if(!id||!Array.isArray(a))continue;out[id]={n:+a[0]||0,w:+a[1]||0,s:+a[2]||0,lv:+a[3]||0,due:+a[4]||0,u:+a[5]||0,t:Date.now()};n++}
+  migrate(out);
+  return {rec:out,n:n};
+}
+function panels(open){["exp-panel","imp-panel","reset-confirm"].forEach(function(id){$(id).hidden=id!==open})}
+
+/* ---------- 出題範囲（もとは別々のアプリだった4つの版） ---------- */
+function renderScope(QS){
+  var sc=store.prefs.scope,rs=QS.map(function(q){return +q.id.match(/第(\d+)回/)[1]});
+  $("scope-line").textContent="臨床工学技士国試　第"+Math.min.apply(null,rs)+"回〜第"+Math.max.apply(null,rs)+"回　"+(sc==="all"?"全":"")+QS.length+"問";
+  Object.keys(SCOPES).forEach(function(k){var b=SCOPES[k].bit;$("sn-"+k).textContent=Q.filter(function(q){return !b||((q.g||0)&b)>0}).length+"問"});
+  $("scope-"+sc).checked=true;$("scope-hint").textContent=SCOPES[sc].hint+"記録はどの範囲でも共通です。";
+}
+
+/* ---------- records: a copy on this device, the original in the cloud ----------
+   books/ketsueki/progress/<uid> : only that person writes it, the teacher can read it.
+   Writes send only what changed (per question), shortly after each action; Firestore queues them while offline.
+   Two devices: per question the record answered (or changed) last wins. */
+var CL={st:"off",live:false,ref:null,sent:null,timer:null,full:false,retry:0,told:{},sumTimer:null,sumSent:""};
+var CL_MSG={
+  wait:["wait","記録を読み込んでいます…"],
+  ok:["ok","記録はクラウドに保存されます。同じアカウントでログインすれば、スマホでもパソコンでも続きから使えます。"],
+  offline:["warn","いまはオフラインです。記録はこの端末に置いておき、つながったときにクラウドへ送ります。"],
+  retry:["warn","クラウドへの保存がうまくいっていません。通信の状態を確かめてください（自動でもう一度保存します）。"],
+  denied:["warn","いまは記録をクラウドに保存できません（先生の設定待ち）。記録はこの端末に置いておき、設定が終わると送られます。"],
+  fail:["warn","クラウドから記録を読み込めませんでした。記録はこの端末に置いておきます。通信の状態を確かめてから、開き直してください。"]
+};
+function setCloud(st){CL.st=st;var m=CL_MSG[st],e=$("cloud");e.className="cloud "+(m?m[0]:"");e.textContent=m?m[1]:""}
+var LASTSES="",LASTPREFS="";
+function snap0(){LASTSES=JSON.stringify(store.session||null);LASTPREFS=JSON.stringify(store.prefs)}
+function stampChanges(){var a=JSON.stringify(store.session||null),b=JSON.stringify(store.prefs);if(a!==LASTSES){LASTSES=a;store.sesT=Date.now()}if(b!==LASTPREFS){LASTPREFS=b;store.prefsT=Date.now()}}
+function stamp(r){return Math.max(+r.t||0,+r.m||0)}
+function cleanRec(r){var o={n:+r.n||0,w:+r.w||0,s:+r.s||0};["lv","due","d0","pk","u","t","m"].forEach(function(k){if(r[k]!=null&&isFinite(+r[k]))o[k]=+r[k]});return o}
+function cloudBody(){
+  var rec={},id;for(id in store.rec){if(id in byId)rec[shortId(id)]=cleanRec(store.rec[id])}
+  return {v:1,rec:rec,days:store.days,sesJ:store.session?JSON.stringify(store.session):"",sesT:store.sesT||0,prefsJ:JSON.stringify(store.prefs),prefsT:store.prefsT||0,resetT:store.resetT||0};
+}
+function sig(b){var s={rec:{},days:{},sesJ:b.sesJ||"",prefsJ:b.prefsJ||"",resetT:+b.resetT||0},k;for(k in (b.rec||{}))s.rec[k]=JSON.stringify(b.rec[k]);for(k in (b.days||{}))s.days[k]=JSON.stringify(b.days[k]);return s}
+function cloudDiff(){
+  var b=cloudBody(),s=CL.sent,p=[],k;
+  if(!s||CL.full||s.resetT!==b.resetT)return {full:b};
+  for(k in s.rec)if(!(k in b.rec))return {full:b};
+  for(k in s.days)if(!(k in b.days))return {full:b};
+  for(k in b.rec)if(s.rec[k]!==JSON.stringify(b.rec[k]))p.push(["rec",k,b.rec[k]]);
+  for(k in b.days)if(s.days[k]!==JSON.stringify(b.days[k]))p.push(["days",k,b.days[k]]);
+  if(s.sesJ!==b.sesJ)p.push(["sesJ",null,b.sesJ],["sesT",null,b.sesT]);
+  if(s.prefsJ!==b.prefsJ)p.push(["prefsJ",null,b.prefsJ],["prefsT",null,b.prefsT]);
+  return p.length?{patch:p,body:b}:null;
+}
+function cloudSoon(ms){if(!CL.live)return;clearTimeout(CL.timer);CL.timer=setTimeout(cloudFlush,ms==null?1200:ms)}
+function cloudFlush(){
+  clearTimeout(CL.timer);CL.timer=null;if(!CL.live)return;
+  var w=cloudDiff(),fx=FB.fx,pr;
+  if(!w){sumSoon();return}
+  try{
+    if(w.full){var whole=JSON.parse(JSON.stringify(w.full));whole.at=fx.serverTimestamp();pr=fx.setDoc(CL.ref,whole)}
+    else{var args=[CL.ref];w.patch.forEach(function(x){args.push(x[1]==null?x[0]:new fx.FieldPath(x[0],x[1]),JSON.parse(JSON.stringify(x[2])))});args.push("at",fx.serverTimestamp());pr=fx.updateDoc.apply(null,args)}
+  }catch(e){pr=Promise.reject(e)}
+  CL.sent=sig(w.full||w.body);CL.full=false;
+  pr.then(function(){CL.retry=0;if(CL.st!=="ok")setCloud(navigator.onLine===false?"offline":"ok")},function(e){
+    var c=e&&e.code;CL.full=true;
+    if(c==="permission-denied"||c==="unauthenticated"){CL.live=false;clearTimeout(CL.timer);setCloud("denied");return}
+    if(c==="not-found"){cloudSoon(0);return}
+    CL.retry++;setCloud("retry");if(CL.retry<=4)cloudSoon(2000*CL.retry+Math.floor(Math.random()*1500));
+  });
+  sumSoon();
+}
+/* a short summary for the teacher's list: books/ketsueki/summaries/<uid>, at most every 20 seconds */
+var PIDX={};PARTS.forEach(function(p,i){PIDX[p.name]=i});
+function summaryNow(){
+  var d=today(),byF={},t={done:0,tries:0,right:0,ok:0,due:0},last=0,w=[0,0],k,i;
+  PARTS.forEach(function(p,j){byF[String(j+1)]=[0,0,0,0]});
+  Q.forEach(function(q){
+    var r=rec(q.id),f=byF[String(PIDX[q.part]+1)];f[3]++;if(!r.n)return;
+    var right=Math.max(0,r.n-r.w-(r.u||0));t.done++;t.tries+=r.n;t.right+=right;f[0]++;f[1]+=r.n;f[2]+=right;
+    if(status(q.id)==="ok")t.ok++;else t.due++;
+    if(r.t){var dd=dayOf(r.t);if(dd>last)last=dd}
+  });
+  for(i=0;i<7;i++){var x=store.days[d-i];if(x){w[0]+=x[0];w[1]+=x[1]}}
+  for(k in store.days)if(+k>last)last=+k;
+  return {v:1,n:Q.length,done:t.done,tries:t.tries,right:t.right,ok:t.ok,due:t.due,byF:byF,w7:w,studied:Object.keys(store.days).length,last:last,today:d};
+}
+function sumSoon(){if(!CL.live||CL.sumTimer)return;CL.sumTimer=setTimeout(sumFlush,20000)}
+function sumFlush(){
+  clearTimeout(CL.sumTimer);CL.sumTimer=null;if(!CL.live)return;
+  var s=summaryNow(),j=JSON.stringify(s),fx=FB.fx;if(j===CL.sumSent)return;
+  CL.sumSent=j;s.at=fx.serverTimestamp();
+  fx.setDoc(fx.doc(FB.db,"books","ketsueki","summaries",UID),s).catch(function(){CL.sumSent=""});
+}
+function cloudNow(){if(CL.timer)cloudFlush();if(CL.sumTimer)sumFlush()}
+document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden")cloudNow()});
+window.addEventListener("pagehide",cloudNow);
+window.addEventListener("offline",function(){if(CL.live)setCloud("offline")});
+window.addEventListener("online",function(){if(CL.live){setCloud("ok");cloudSoon(0)}else if(CL.st==="fail")cloudStart()});
+function mergeRemote(d){
+  var k,id;
+  if(!d){CL.sent=null;return}
+  var rT=+d.resetT||0;
+  if(rT>(store.resetT||0)){for(id in store.rec){if(stamp(store.rec[id])<rT)delete store.rec[id]}store.days={};store.resetT=rT}
+  var rr=d.rec&&typeof d.rec==="object"?d.rec:{};
+  for(k in rr){id=fromShort[k];var b=rr[k];if(!id||!b||typeof b!=="object")continue;b=cleanRec(b);if(stamp(b)<(store.resetT||0))continue;var a=store.rec[id];if(!a||stamp(b)>stamp(a))store.rec[id]=b}
+  var rd=d.days&&typeof d.days==="object"?d.days:{};
+  for(k in rd){var x=rd[k];if(!/^\d+$/.test(k)||!Array.isArray(x))continue;var y=store.days[k]||[0,0];store.days[k]=[Math.max(y[0],+x[0]||0),Math.max(y[1],+x[1]||0)]}
+  if((+d.prefsT||0)>(store.prefsT||0)&&typeof d.prefsJ==="string"&&d.prefsJ){try{var p=JSON.parse(d.prefsJ);if(p&&typeof p==="object"){for(k in p)store.prefs[k]=p[k];store.prefsT=+d.prefsT;fixPrefs()}}catch(e){}}
+  if((+d.sesT||0)>(store.sesT||0)&&typeof d.sesJ==="string"&&$("quiz").hidden){     // the newer unfinished session wins (never while one is open)
+    try{var s=d.sesJ?JSON.parse(d.sesJ):null;if(s&&Array.isArray(s.queue)){s.queue=s.queue.filter(function(q){return q in byId});if(!Array.isArray(s.missed))s.missed=[]}
+      store.session=s&&s.queue&&s.queue.length?s:null;store.sesT=+d.sesT}catch(e){}
+  }
+  migrate(store.rec,"std");snap0();CL.sent=sig(d);
+}
+function cloudStart(){
+  var fx=FB.fx;CL.ref=fx.doc(FB.db,"books","ketsueki","progress",UID);setCloud("wait");
+  return fx.getDoc(CL.ref).then(function(snap){
+    var d=snap.exists()?JSON.parse(JSON.stringify(snap.data()||{})):null;
+    CL.live=true;mergeRemote(d);setCloud(navigator.onLine===false?"offline":"ok");saveLocal();
+    if(!$("home").hidden)renderHome();
+    cloudFlush();                     // creates the record, and sends what changed on this device in the meantime
+  },function(e){
+    // never write without having read: the cloud may hold answers from another device
+    var c=e&&e.code;setCloud(c==="permission-denied"?"denied":(navigator.onLine===false?"offline":"fail"));
+    if(c!=="permission-denied"&&navigator.onLine===false)CL.st="fail";
+  });
+}
+beforeLeave=function(){
+  cloudNow();
+  var wait=CL.live?Promise.race([FB.fx.waitForPendingWrites(FB.db),new Promise(function(r){setTimeout(r,6000)})]):Promise.resolve();
+  return wait.then(function(){try{localStorage.removeItem(KEY)}catch(e){}});
+};
+
+/* ---------- account ---------- */
+function renderAccount(){
+  var dl=$("acct");dl.textContent="";
+  [["名前",ME&&ME.name],["学籍番号",ME&&ME.sid],["ログイン",USER&&USER.email]].forEach(function(x){dl.appendChild(el("dt",null,x[0]));dl.appendChild(el("dd",null,x[1]||""))});
+}
+$("me-open").addEventListener("click",function(){$("me-sid").value=(ME&&ME.sid)||"";$("me-name").value=(ME&&ME.name)||"";$("me-err").textContent="";$("me-panel").hidden=false;$("me-sid").focus()});
+$("me-close").addEventListener("click",function(){$("me-panel").hidden=true});
+$("me-save").addEventListener("click",function(){
+  var sid=$("me-sid").value.trim(),name=$("me-name").value.trim(),b=$("me-save");
+  if(!sid||!name){$("me-err").textContent="学籍番号と名前を入れてください。";return}
+  b.disabled=true;$("me-err").textContent="";var fx=FB.fx;
+  fx.updateDoc(fx.doc(FB.db,"members",UID),{sid:sid,name:name}).then(function(){b.disabled=false;ME.sid=sid;ME.name=name;$("me-panel").hidden=true;renderAccount()},
+    function(e){b.disabled=false;$("me-err").textContent=fbMsg(e,"保存できませんでした。")});
+});
+$("logout").addEventListener("click",function(){$("logout-confirm").hidden=false});
+$("logout-no").addEventListener("click",function(){$("logout-confirm").hidden=true});
+$("logout-yes").addEventListener("click",function(){
+  if(CL.live&&navigator.onLine===false){$("logout-msg").textContent="オフラインのあいだはログアウトできません（まだ送っていない記録があるかもしれないため）。";return}
+  $("logout-yes").disabled=true;logout();
+});
+Array.prototype.forEach.call(document.querySelectorAll("input[name=scope]"),function(r){r.addEventListener("change",function(){store.prefs.scope=r.value;save();renderHome()})});
+
+/* ---------- events ---------- */
+$("start").addEventListener("click",start);
+$("next").addEventListener("click",renderQ);
+$("quit").addEventListener("click",function(){renderHome();show("home")});
+$("r-home").addEventListener("click",function(){renderHome();show("home")});
+$("resume-go").addEventListener("click",function(){show("quiz");renderQ()});
+$("resume-drop").addEventListener("click",function(){store.session=null;save();renderHome()});
+$("sec-all").addEventListener("click",function(){secBoxes().forEach(function(c){c.checked=true});onSel()});
+["mode","order","limit"].forEach(function(name){Array.prototype.forEach.call(document.querySelectorAll("input[name="+name+"]"),function(r){r.addEventListener("change",function(){store.prefs[name]=r.value;save();renderStart()})})});
+$("kw").addEventListener("input",function(){var v=$("kw").value;clearTimeout(kwTimer);kwTimer=setTimeout(function(){store.prefs.kw=v;store.prefs.kwLabel="";save();renderStart()},180)});
+$("kw-clear").addEventListener("click",function(){setKw("","");$("kw").focus()});
+Array.prototype.forEach.call(document.querySelectorAll("input[name=kwin]"),function(r){r.addEventListener("change",function(){store.prefs.kwin=r.value;save();renderStart()})});
+$("kw-insec").addEventListener("change",function(){store.prefs.kwInSec=$("kw-insec").checked;save();renderStart()});
+Array.prototype.forEach.call(document.querySelectorAll("input[name=gap]"),function(r){r.addEventListener("change",function(){store.prefs.gap=r.value;regap();save();renderHome()})});
+$("kw-res").addEventListener("toggle",function(){if($("kw-res").open)renderHits(pool())});
+$("exp").addEventListener("click",function(){$("exp-text").value=exportCode();$("exp-msg").textContent="";panels("exp-panel")});
+$("exp-copy").addEventListener("click",function(){var t=$("exp-text");var done=function(){$("exp-msg").textContent="コピーしました"};var fb=function(){t.focus();t.select();$("exp-msg").textContent="選択しました。コピーしてください"};try{navigator.clipboard.writeText(t.value).then(done,fb)}catch(e){fb()}});
+$("exp-close").addEventListener("click",function(){panels(null)});
+$("imp").addEventListener("click",function(){$("imp-text").value="";$("imp-msg").textContent="";panels("imp-panel")});
+$("imp-go").addEventListener("click",function(){try{var r=importCode($("imp-text").value);if(!r.n)throw new Error("empty");store.rec=r.rec;store.session=null;store.resetT=Date.now()-1;CL.full=true;save();renderHome();$("imp-msg").textContent=r.n+" 問分の記録を読み込みました"}catch(e){$("imp-msg").textContent="読み込めませんでした。コードを最初から最後まで貼り付けてください"}});
+$("imp-close").addEventListener("click",function(){panels(null)});
+$("reset").addEventListener("click",function(){panels("reset-confirm")});
+$("reset-no").addEventListener("click",function(){panels(null)});
+$("reset-yes").addEventListener("click",function(){store.rec={};store.session=null;store.days={};store.resetT=Date.now();CL.full=true;save();panels(null);renderHome()});
+document.addEventListener("keydown",function(e){
+  if($("quiz").hidden||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(!answered&&e.key>="1"&&e.key<="5"){answer(+e.key);e.preventDefault()}
+  else if(answered&&e.key==="Enter"){renderQ();e.preventDefault()}
+});
+load();
+if(store.session)store.session.queue=(store.session.queue||[]).filter(function(id){return id in byId});
+snap0();renderAccount();show("home");renderHome();cloudStart();
+}
+
+if(!fbInit()){gate('<section class="panel stack"><h2>準備中です</h2><p class="hint">このアプリは、まだ設定が終わっていません。先生の設定が終わると使えるようになります。</p></section>')}
+else{
+  gateWait("読み込んでいます…");
+  FB.fx.onAuthStateChanged(FB.auth,function(u){
+    if(LEAVING)return;
+    if(BOOTED){if(!u||u.uid!==UID)location.reload();return}
+    if(!u){USER=null;UID=null;gateLogin();return}
+    if(USER&&USER.uid===u.uid)return;
+    enter(u);
+  });
+}
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("../sw.js").catch(function(){});
+})();
+</script>
+</body>
+</html>

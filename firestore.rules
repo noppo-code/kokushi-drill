@@ -64,5 +64,17 @@ service cloud.firestore {
       allow create, update: if isSelf(uid) && isMember();
       allow delete: if isAdmin();
     }
+
+    // ほかのドリル（血液浄化など）の記録とまとめ：books/<ドリル名>/progress・summaries/<uid>
+    match /books/{book}/progress/{uid} {
+      allow read: if isSelf(uid) || isAdmin();
+      allow create, update: if isSelf(uid) && isMember();
+      allow delete: if isAdmin();
+    }
+    match /books/{book}/summaries/{uid} {
+      allow read: if isSelf(uid) || isAdmin();
+      allow create, update: if isSelf(uid) && isMember();
+      allow delete: if isAdmin();
+    }
   }
 }

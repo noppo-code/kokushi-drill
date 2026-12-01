@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>先生用ページ｜医学系7分野 国試ドリル</title>
+<title>先生用ページ｜国試ドリル</title>
 <meta name="robots" content="noindex">
 <link rel="icon" href="icons/icon-192.png" sizes="192x192">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Shippori+Mincho:wght@600;800&display=swap">
@@ -79,6 +79,10 @@ td.nm small{color:var(--muted)}
 .mini{display:inline-block;width:64px;height:6px;border-radius:3px;background:var(--rule);vertical-align:middle;margin-left:6px;overflow:hidden}
 .mini i{display:block;height:100%;background:var(--accent)}
 .stale{color:var(--ng)}
+.switch{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;align-self:flex-start}
+.switch button{border:0;border-left:1px solid var(--line);background:var(--surface);padding:8px 20px;font-weight:700;min-height:44px}
+.switch button:first-child{border-left:0}
+.switch button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:999px;font-size:.9rem;z-index:40;max-width:90%}
 .modal{position:fixed;inset:0;background:rgba(10,15,20,.55);display:grid;place-items:center;padding:20px;z-index:30}
 .modal > div{background:var(--surface);border-radius:14px;padding:20px;max-width:440px;width:100%;display:flex;flex-direction:column;gap:14px}
@@ -98,11 +102,15 @@ td.nm small{color:var(--muted)}
 {
 'use strict';
 const C = window.KOKUSHI_CONFIG || {}, fx = window.FBX;
-const FO = ['01','02','03','04','05','06','07'];
-const FN = {'01':'医学概論・公衆衛生・関係法規','02':'人体の構造と機能','03':'病理と免疫','04':'臨床医学：呼吸と循環','05':'臨床医学：腎臓・代謝・各臓器疾患','06':'感染症と滅菌消毒','07':'薬理・麻酔・救急集中治療'};
+const BOOKS = {
+  igaku: {label:'医学系7分野', path:[], fo:['01','02','03','04','05','06','07'], fl:null, fn:{'01':'医学概論・公衆衛生・関係法規','02':'人体の構造と機能','03':'病理と免疫','04':'臨床医学：呼吸と循環','05':'臨床医学：腎臓・代謝・各臓器疾患','06':'感染症と滅菌消毒','07':'薬理・麻酔・救急集中治療'}},
+  ketsueki: {label:'血液浄化', path:['books','ketsueki'], fo:['1','2','3','4','5'], fl:['Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ・Ⅵ'], fn:{'1':'Ⅰ 腎・尿路','2':'Ⅱ 基礎理論','3':'Ⅲ ダイアライザ・透析液・装置','4':'Ⅳ 実施と患者管理','5':'Ⅴ・Ⅵ 治療モダリティ・職種'}}
+};
+let BOOK = 'igaku';
+const bk = () => BOOKS[BOOK];
 const ALPH = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const app = document.getElementById('app');
-const ST = {user:null, info:null, keys:{}, codes:[], members:[], sums:{}, q:'', sort:'sid', err:'', loaded:false, denied:false};
+const ST = {user:null, info:null, keys:{}, codes:[], members:[], sums:{}, q:'', sort:'sid', err:'', bookErr:'', info2:null, loaded:false, denied:false};
 let FB = null;
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -138,7 +146,7 @@ function msg(e, fallback){
 
 /* ---------- views ---------- */
 function head(){
-  return '<header class="top"><div><p>医学系7分野 国試ドリル</p><h1>先生用ページ</h1></div>' +
+  return '<header class="top"><div><p>国試ドリル（医学系7分野・血液浄化）</p><h1>先生用ページ</h1></div>' +
     (ST.user ? '<div class="who"><span>' + esc(ST.user.email) + '</span><button type="button" class="btn small" data-act="logout">ログアウト</button></div>' : '') + '</header>';
 }
 function vLogin(note){
@@ -155,6 +163,7 @@ function setupHTML(){
   if (!info) h += '<p class="state warn">問題データの情報（data/content.json）を読み込めませんでした。</p>';
   else if (have) h += '<p class="state ok"><b>登録済み</b><span>いま公開中の問題データ（鍵ID ' + esc(info.kid) + '）を、学生が開ける状態です。</span></p>';
   else h += '<p class="state warn"><b>まだです</b><span>いま公開中の問題データ（鍵ID ' + esc(info.kid) + '）の鍵が登録されていません。このままでは学生が問題を開けません。</span></p>';
+  if (ST.info2 && !ST.keys[ST.info2.kid]) h += '<p class="state warn"><b>まだです</b><span>血液浄化の問題データ（鍵ID ' + esc(ST.info2.kid) + '）の鍵が登録されていません。新しい設定用リンクをClaudeにもらってください。</span></p>';
   if (k && info && !have) h += '<div class="row" id="keyrow"><span class="grow">このページのアドレスに付いている鍵を確かめています…</span></div>';
   else if (!have && info) h += '<p class="lede">Claudeから届いた「設定用リンク」（admin.html#k= で始まるアドレス）を開くと、ここに登録ボタンが出ます。</p>';
   return h + '</section>';
@@ -189,25 +198,28 @@ function studentsHTML(){
   const active7 = all.filter(s => s.last && d - s.last < 7).length;
   const tries = all.reduce((a, s) => a + (s.tries || 0), 0), right = all.reduce((a, s) => a + (s.right || 0), 0);
   const list = rows();
+  const B = bk();
   let h = '<section class="panel"><h2>学生の記録</h2>' +
+    '<div class="switch" role="group" aria-label="ドリルの切り替え">' + Object.keys(BOOKS).map(k => '<button type="button" data-act="book" data-book="' + k + '" aria-pressed="' + (k === BOOK) + '">' + BOOKS[k].label + '</button>').join('') + '</div>' +
+    (ST.bookErr ? '<p class="state warn">' + esc(ST.bookErr) + '</p>' : '') +
     '<div class="tally"><div><b>' + ST.members.length + '</b><span>登録した学生</span></div><div><b>' + active7 + '</b><span>この7日間に解いた人</span></div><div><b>' + (tries ? pct(right, tries) + '%' : '–') + '</b><span>全体の正答率</span></div><div><b>' + tries.toLocaleString() + '</b><span>解答した回数（全員）</span></div></div>' +
     '<div class="row"><input type="search" id="q" value="' + esc(ST.q) + '" placeholder="学籍番号・名前でしぼる" aria-label="学生をしぼりこむ" class="grow">' +
     '<label class="row" style="gap:6px"><span class="lede">並べ替え</span><select id="sort">' + [['sid','学籍番号'],['last','最近解いた順'],['done','解いた数の多い順'],['rate','正答率の低い順']].map(o => '<option value="' + o[0] + '"' + (ST.sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label>' +
     '<button type="button" class="btn" data-act="csv">CSVで保存</button><button type="button" class="btn" data-act="reload">最新にする</button></div>';
   if (!ST.members.length) return h + '<p class="state warn">まだ登録した学生がいません。クラスコードを学生に伝えてください。</p></section>';
   h += '<div class="scroll"><table><thead><tr><th>学籍番号</th><th>名前</th><th>最後に解いた日</th><th class="n">解いた問題</th><th class="n">正答率</th><th class="n">直近7日</th>' +
-    FO.map(f => '<th class="n" title="' + esc(FN[f]) + '">' + f + '</th>').join('') + '<th class="n">模試（最新）</th><th></th></tr></thead><tbody>' +
+    B.fo.map((f, i) => '<th class="n" title="' + esc(B.fn[f]) + '">' + (B.fl ? B.fl[i] : f) + '</th>').join('') + '<th class="n">' + (BOOK === 'igaku' ? '模試（最新）' : '定着した問題') + '</th><th></th></tr></thead><tbody>' +
     list.map(r => {
       const s = r.s, m = r.m, ago = s && s.last ? d - s.last : null;
       return '<tr><td class="num">' + esc(m.sid) + '</td><td class="nm"><b>' + esc(m.name) + '</b><small>' + esc(m.email) + (r.label ? '・' + esc(r.label) : '') + '</small></td>' +
         '<td' + (ago != null && ago >= 14 ? ' class="stale"' : '') + '>' + (s && s.last ? dstr(s.last) + '（' + (ago === 0 ? '今日' : ago + '日前') + '）' : '<span class="lede">まだ</span>') + '</td>' +
         '<td class="n">' + (s ? s.done + ' / ' + s.n + '<span class="mini"><i style="width:' + (s.n ? s.done / s.n * 100 : 0) + '%"></i></span>' : '0') + '</td>' +
         '<td class="n">' + (r.rate == null ? '–' : r.rate + '%') + '</td><td class="n">' + (s && s.w7 ? s.w7[0] + '問' : '–') + '</td>' +
-        FO.map(f => { const b = s && s.byF && s.byF[f], v = b ? pct(b[2], b[1]) : null; return '<td class="f ' + heat(v) + '" title="' + esc(FN[f]) + (b ? '：' + b[0] + ' / ' + b[3] + '問' : '') + '">' + (v == null ? '–' : v) + '</td>'; }).join('') +
-        '<td class="n">' + (s && s.mock && s.mock.length ? s.mock[2] + ' / ' + s.mock[1] + '（' + dstr(s.mock[0]) + '）' : '–') + '</td>' +
+        B.fo.map(f => { const b = s && s.byF && s.byF[f], v = b ? pct(b[2], b[1]) : null; return '<td class="f ' + heat(v) + '" title="' + esc(B.fn[f]) + (b ? '：' + b[0] + ' / ' + b[3] + '問' : '') + '">' + (v == null ? '–' : v) + '</td>'; }).join('') +
+        '<td class="n">' + (BOOK === 'igaku' ? (s && s.mock && s.mock.length ? s.mock[2] + ' / ' + s.mock[1] + '（' + dstr(s.mock[0]) + '）' : '–') : (s ? (s.ok || 0) + '問' : '–')) + '</td>' +
         '<td><button type="button" class="linkbtn" data-act="remove" data-uid="' + esc(m.uid) + '">登録を取り消す</button></td></tr>';
     }).join('') + '</tbody></table></div>' +
-    '<p class="lede">01〜07は分野ごとの正答率（%）。色は 50%未満・65%未満・80%未満・80%以上 の4段階です。学生の画面から最大20秒ほど遅れて反映されます。</p></section>';
+    '<p class="lede">' + (B.fl ? B.fl[0] + '〜' + B.fl[B.fl.length - 1] : '01〜07') + 'は分野ごとの正答率（%）。色は 50%未満・65%未満・80%未満・80%以上 の4段階です。学生の画面から最大20秒ほど遅れて反映されます。' + (BOOK === 'ketsueki' ? '「定着した問題」は、続けて正解して復習待ちから外れた問題の数です。' : '') + '</p></section>';
   return h;
 }
 function render(){
@@ -228,18 +240,25 @@ async function loadAll(){
   ST.err = '';
   const db = FB.db;
   try {
-    const [info, cfg, codes, mem, sums] = await Promise.all([
+    const [info, info2, cfg, codes, mem] = await Promise.all([
       fetch('data/content.json', {cache:'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null),
+      fetch('ketsueki/data/content.json', {cache:'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null),
       fx.getDoc(fx.doc(db, 'config', 'content')),
       fx.getDocs(fx.collection(db, 'classCodes')),
-      fx.getDocs(fx.collection(db, 'members')),
-      fx.getDocs(fx.collection(db, 'summaries'))
+      fx.getDocs(fx.collection(db, 'members'))
     ]);
-    ST.info = info;
+    ST.info = info; ST.info2 = info2;
     ST.keys = (cfg.exists() && cfg.data().keys) || {};
     ST.codes = codes.docs.map(d => Object.assign({id:d.id}, d.data(), {at:tsd(d.data().at)})).sort((a, b) => (b.at || 0) - (a.at || 0));
     ST.members = mem.docs.map(d => Object.assign({uid:d.id}, d.data()));
-    ST.sums = {}; sums.docs.forEach(d => { ST.sums[d.id] = d.data(); });
+    ST.sums = {}; ST.bookErr = '';
+    try {
+      const sums = await fx.getDocs(fx.collection(db, ...bk().path, 'summaries'));
+      sums.docs.forEach(d => { ST.sums[d.id] = d.data(); });
+    } catch (e2){
+      if (!(e2 && e2.code === 'permission-denied' && BOOK !== 'igaku')) throw e2;
+      ST.bookErr = bk().label + 'の記録を読むには、データベースのルールの更新が必要です。Firestore の「ルール」に、新しいルールを貼り付けて公開してください。';
+    }
   } catch (e){
     if (e && e.code === 'permission-denied'){ ST.denied = true; vNotAdmin(); return; }
     ST.err = msg(e, '読み込めませんでした。');
@@ -250,18 +269,18 @@ function csv(){
   const d = today(), esc2 = v => { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
   const codeL = {}; ST.codes.forEach(c => { codeL[c.id] = c.label || ''; });
   const headRow = ['学籍番号','名前','メール','クラスコード','クラス名','登録日','最後に解いた日','解いた問題','問題数','解答回数','正答数','正答率(%)','直近7日の解答数','学習した日数']
-    .concat(FO.map(f => f + ' ' + FN[f] + ' 正答率(%)')).concat(['模試(最新) 正答','模試(最新) 問題数','模試(最新) 日付']);
+    .concat(bk().fo.map(f => (bk().fl ? '' : f + ' ') + bk().fn[f] + ' 正答率(%)')).concat(BOOK === 'igaku' ? ['模試(最新) 正答','模試(最新) 問題数','模試(最新) 日付'] : ['定着した問題','復習待ちの問題']);
   const lines = [headRow].concat(rows().map(r => {
     const s = r.s || {}, m = r.m, bf = s.byF || {};
     const ld = s.last ? new Date(s.last * 86400000) : null;
     return [m.sid, m.name, m.email, m.code, codeL[m.code] || '', ymd(tsd(m.joinedAt)), ld ? ld.getUTCFullYear() + '/' + (ld.getUTCMonth() + 1) + '/' + ld.getUTCDate() : '',
       s.done || 0, s.n || '', s.tries || 0, s.right || 0, s.tries ? pct(s.right, s.tries) : '', s.w7 ? s.w7[0] : 0, s.studied || 0]
-      .concat(FO.map(f => bf[f] && bf[f][1] ? pct(bf[f][2], bf[f][1]) : ''))
-      .concat(s.mock && s.mock.length ? [s.mock[2], s.mock[1], dstr(s.mock[0])] : ['', '', '']);
+      .concat(bk().fo.map(f => bf[f] && bf[f][1] ? pct(bf[f][2], bf[f][1]) : ''))
+      .concat(BOOK === 'igaku' ? (s.mock && s.mock.length ? [s.mock[2], s.mock[1], dstr(s.mock[0])] : ['', '', '']) : [s.ok || 0, s.due || 0]);
   }));
   const blob = new Blob(['﻿' + lines.map(l => l.map(esc2).join(',')).join('\r\n')], {type:'text/csv'});
   const a = document.createElement('a'), dt = new Date();
-  a.href = URL.createObjectURL(blob); a.download = '国試ドリル_学生の記録_' + dt.getFullYear() + String(dt.getMonth() + 1).padStart(2, '0') + String(dt.getDate()).padStart(2, '0') + '.csv';
+  a.href = URL.createObjectURL(blob); a.download = '国試ドリル_' + bk().label + '_学生の記録_' + dt.getFullYear() + String(dt.getMonth() + 1).padStart(2, '0') + String(dt.getDate()).padStart(2, '0') + '.csv';
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 
@@ -307,9 +326,11 @@ const ACT = {
     if (!await confirmBox(m.name + '（' + m.sid + '）の登録を取り消し、記録も消します。元に戻せません。', '取り消す')) return;
     try {
       await Promise.all(['members', 'summaries', 'progress'].map(c => fx.deleteDoc(fx.doc(FB.db, c, uid))));
+      await Promise.allSettled(['summaries', 'progress'].map(c => fx.deleteDoc(fx.doc(FB.db, 'books', 'ketsueki', c, uid))));
       toast('登録を取り消しました'); await loadAll();
     } catch (e){ toast(msg(e, '取り消せませんでした。')); }
   },
+  book: async el => { BOOK = el.getAttribute('data-book'); ST.q = ''; await loadAll(); },
   csv: () => csv(),
   reload: async el => { el.disabled = true; await loadAll(); toast('最新にしました'); }
 };

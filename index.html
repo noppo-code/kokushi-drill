@@ -317,6 +317,9 @@ textarea{width:100%;min-height:92px;border:1.5px solid var(--line);border-radius
 .cond li span{color:var(--muted);font-size:.74rem;margin-right:6px}
 .matchn{font-size:.9rem;color:var(--muted)}
 .matchn b{font-family:var(--display);font-size:1.25rem;color:var(--ink)}
+.swap{display:flex;gap:6px;font-size:.82rem}
+.swap a,.swap b{border:1px solid var(--line);border-radius:999px;padding:4px 14px;text-decoration:none;color:var(--muted);background:var(--surface);font-weight:400}
+.swap b{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
 .pair{display:grid;grid-template-columns:1fr;gap:10px}
 @media (min-width:480px){ .pair{grid-template-columns:1fr 1fr} .pair .primary{order:2} }
 /* ---------- rounds (出題回) ---------- */
@@ -787,7 +790,8 @@ function vSolve(){
   var p = getPick(), set = {}; p.chs.forEach(function(c){ set[c] = 1; });
   var t = totals(allIds()), d = today(), td = R.days[d] || [0,0];
   var ng = pool(defaultPick(), 'ng').length, bm = pool(defaultPick(), 'bm').length, open = !!R.set.adv, total = pool(p).length;
-  var h = '<header class="hero"><svg class="marks" viewBox="0 0 112 64" aria-hidden="true"><circle cx="30" cy="32" r="22"/><path d="M66 12l40 40M106 12L66 52"/></svg>' +
+  var h = '<nav class="swap" aria-label="ドリルの切り替え"><b aria-current="page">医学系7分野</b><a href="ketsueki/">血液浄化</a></nav>' +
+    '<header class="hero"><svg class="marks" viewBox="0 0 112 64" aria-hidden="true"><circle cx="30" cy="32" r="22"/><path d="M66 12l40 40M106 12L66 52"/></svg>' +
     '<p class="eyebrow">臨床工学技士国家試験　第16〜36回</p><h1><span>医学系7分野</span>国試ドリル</h1><p class="lede">' + D.qs.length.toLocaleString() + '問・全問に○×つき解説・44章のまとめ</p></header>';
   h += cloudHTML();
   if (SES && !SES.fin){
