@@ -1,6 +1,6 @@
 // オフラインでも開けるようにするための service worker。
 // 公開し直すたびに VERSION を変えると、新しいファイルに入れかわります。
-var VERSION = 'kokushi-2026-11-29a';
+var VERSION = 'kokushi-2026-12-01a';
 var SHELL = [
   './', 'index.html', 'js/config.js', 'js/fb.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
