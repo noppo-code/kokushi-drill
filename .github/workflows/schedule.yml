@@ -33,6 +33,7 @@ jobs:
           CAL_ICS_URL: ${{ secrets.CAL_ICS_URL }}
           HIDE_WORDS: ${{ secrets.HIDE_WORDS }}
         run: python schedule/build.py
+      # サイトは gh-pages ブランチから公開している。main と gh-pages を同じ内容にそろえたまま、両方に送る
       - name: 保存して公開する
         run: |
           git config user.name 'github-actions[bot]'
@@ -40,7 +41,8 @@ jobs:
           git add schedule/data.json
           git commit --quiet -m '予定表を更新' || exit 0
           for i in 1 2 3; do
-            git pull --quiet --rebase && git push --quiet && exit 0
+            git pull --quiet --rebase origin main && git push --quiet --atomic origin HEAD:main HEAD:gh-pages && exit 0
             sleep 5
           done
+          echo 'main と gh-pages に送れませんでした（gh-pages が main と違う内容になっていないか確かめてください）'
           exit 1

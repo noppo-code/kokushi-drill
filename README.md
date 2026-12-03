@@ -57,6 +57,7 @@
 | Firestore `schedule/key` | 開けるための秘密鍵 | 先生と、`scheduleViewers` にいる学生 |
 | Firestore `scheduleViewers/*` | 予定表を見られる学生 | 先生（本人は自分の分だけ） |
 
+- サイト（GitHub Pages）は `gh-pages` ブランチから公開しています。`main` と `gh-pages` はいつも同じ内容にそろえ、変更は両方に送ってください（自動更新も両方に送ります）。
 - 毎朝5時ごろ、GitHub Actions（`.github/workflows/schedule.yml`）が `schedule/build.py` を動かします。カレンダーは「iCal 形式の非公開URL」から読みます（リポジトリのシークレット `CAL_ICS_URL`）。Actions の画面の「Run workflow」で、すぐに更新することもできます。
 - 題名を出すのは、`schedule/rules.json` の `work_words`（授業・実習・会議・学会など）が題名に入っている予定だけです。それ以外は「予定あり」と時間だけになります。題名を出すときも（ ）の中と「〜さん」「〜様」「〜先生」などの名前は消します。非公開にした予定はいつも伏せます。説明・場所・参加者は使いません。
 - 仕事の言葉が入っていても必ず伏せたい言葉があれば、シークレット `HIDE_WORDS` にカンマ区切りで入れます（公開リポジトリに名前を書かないため）。
