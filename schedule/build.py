@@ -6,8 +6,9 @@
     ただし（ ）の中と「〜さん」「〜様」「〜先生」などの名前は消す
   - それ以外の予定・非公開（PRIVATE）の予定・HIDE_WORDS の言葉が入った予定は「予定あり」と時間だけ
   - 予定の説明・場所・参加者は使わない
-にしてから、公開鍵（pubkey.json）で暗号化して data.json に書く。開けるための秘密鍵は Firebase にあり、
-先生が「予定表を見られる」にした学生と先生だけが読める（firestore.rules）。
+にしてから、公開鍵で暗号化して data.json に書く。鍵は先生用ページ（admin.html）の「予定表の鍵を作る」で、
+先生のブラウザの中で作られ、Firestore に入る。公開鍵（schedule/pub）はだれでも読め、ここで暗号化に使う。
+開けるための秘密鍵（schedule/key）は、先生が「予定表を見られる」にした学生と先生だけが読める（firestore.rules）。
 
 GitHub Actions（.github/workflows/schedule.yml）から毎朝動かす。ログは公開されるので、予定の中身は出さない。
 
@@ -17,6 +18,8 @@ GitHub Actions（.github/workflows/schedule.yml）から毎朝動かす。ログ
 
 手元で試すとき（書き込まずに、学生に見える形を表示する）
   python3 build.py --ics 予定.ics --today 2026-12-03 --preview
+公開鍵をファイルで渡して試すとき（{"kid": …, "spki": …} の JSON）
+  python3 build.py --ics 予定.ics --pubkey pub.json --out /tmp/data.json
 """
 import argparse
 import base64
@@ -183,12 +186,36 @@ def fetch(url):
     sys.exit('カレンダーを読めませんでした（' + last + '）。GitHub のシークレット CAL_ICS_URL のアドレスを確かめてください。')
 
 
-def encrypt(payload, updated):
-    pk = json.loads((HERE / 'pubkey.json').read_text(encoding='utf-8'))
+def fetch_pubkey():
+    """先生用ページで作った公開鍵を、Firestore の schedule/pub（だれでも読める）から読む"""
+    t = (HERE.parent / 'js' / 'config.js').read_text(encoding='utf-8')
+    pid, key = re.search(r'projectId:\s*"([^"]+)"', t), re.search(r'apiKey:\s*"([^"]+)"', t)
+    if not pid:
+        sys.exit('js/config.js に Firebase の projectId がありません')
+    url = 'https://firestore.googleapis.com/v1/projects/' + pid.group(1) + '/databases/(default)/documents/schedule/pub'
+    tries = [url, url + '?key=' + key.group(1)] if key else [url]
+    last = ''
+    for i in range(4):
+        u = tries[min(i, len(tries) - 1)]
+        try:
+            with urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'zemi-schedule/1.0'}), timeout=30) as r:
+                f = json.load(r)['fields']
+            return {'kid': f['kid']['stringValue'], 'spki': f['spki']['stringValue']}
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                sys.exit('公開鍵がまだありません。先生用ページ（admin.html）の「予定表（ゼミ生用）」で「予定表の鍵を作る」を押してください。')
+            last = 'HTTP ' + str(e.code)
+        except Exception as e:
+            last = type(e).__name__
+        time.sleep(3 * (i + 1))
+    sys.exit('Firestore から公開鍵を読めませんでした（' + last + '）。データベースのルールが新しくなっているか確かめてください。')
+
+
+def encrypt(payload, updated, pk):
     der = base64.b64decode(pk['spki'])
     kid = hashlib.sha256(der).hexdigest()[:16]
     if kid != pk['kid']:
-        sys.exit('pubkey.json の kid が公開鍵と合いません')
+        sys.exit('公開鍵と鍵IDが合いません。先生用ページで鍵を作り直してください。')
     pub = serialization.load_der_public_key(der)
     key, iv = AESGCM.generate_key(bit_length=256), os.urandom(12)
     ct = AESGCM(key).encrypt(iv, json.dumps(payload, ensure_ascii=False, separators=(',', ':')).encode('utf-8'), updated.encode())
@@ -202,6 +229,7 @@ def main():
     ap.add_argument('--ics', help='カレンダーのファイル（なければ CAL_ICS_URL から読む）')
     ap.add_argument('--today', help='今日の日付（試すとき。例 2026-12-03）')
     ap.add_argument('--out', default=str(HERE / 'data.json'))
+    ap.add_argument('--pubkey', help='公開鍵のファイル（試すとき。なければ Firestore の schedule/pub から読む）')
     ap.add_argument('--preview', action='store_true', help='学生に見える形を表示するだけで、書き込まない')
     a = ap.parse_args()
 
@@ -225,11 +253,12 @@ def main():
             print(it['d'], when.ljust(13), ('　' if it['k'] == 'w' else '■ ') + it['t'] + ('（空き扱い）' if it.get('f') else ''))
         return
 
-    out = encrypt(data, now.isoformat())
+    pk = json.loads(Path(a.pubkey).read_text(encoding='utf-8')) if a.pubkey else fetch_pubkey()
+    out = encrypt(data, now.isoformat(), pk)
     Path(a.out).write_text(json.dumps(out, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
     n = len(data['items'])
     w = sum(1 for x in data['items'] if x['k'] == 'w')
-    print(f"{data['from']}〜{data['to']}：{n}件（題名を出す {w}件・予定あり {n - w}件）を暗号化して書きました")
+    print(f"{data['from']}〜{data['to']}：{n}件（題名を出す {w}件・予定あり {n - w}件）を鍵ID {out['kid']} で暗号化して書きました")
 
 
 if __name__ == '__main__':

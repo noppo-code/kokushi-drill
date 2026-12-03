@@ -82,9 +82,10 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // 予定表の鍵（schedule/key）：先生が「見られる」にした学生と先生だけが読める。書けるのは先生だけ
+    // 予定表の鍵：秘密鍵（schedule/key）は、先生が「見られる」にした学生と先生だけが読める。
+    // 公開鍵（schedule/pub）は、毎朝の自動更新が暗号化に使うので、だれでも読める。書けるのは先生だけ
     match /schedule/{docId} {
-      allow read: if isAdmin() || isViewer();
+      allow read: if docId == 'pub' || isAdmin() || isViewer();
       allow write: if isAdmin();
     }
     // 予定表を見られる学生の一覧：先生が決める（本人は自分の分だけ読める）
