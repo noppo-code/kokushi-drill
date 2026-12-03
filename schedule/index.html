@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>松井の予定（ゼミ生用）</title>
+<meta name="theme-color" content="#1f3f7a">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../icons/icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Shippori+Mincho:wght@600;800&display=swap">
+<style>
+/* VOICE: the name board beside a lab door — plain, readable at a glance, nothing decorative.
+   IDEA: one week at a time; each day lists what is booked. Work items are written in ink with a navy rule,
+   private ones are a grey "予定あり" with only the time.
+   COLOUR and TYPE: the 国試ドリル's own navy and paper grey; Shippori Mincho title, BIZ UDPGothic body.
+   LAYOUT: phones get one row per day (date on the left); from 900px the week becomes seven columns. */
+:root{
+  --bg:#f1f3f0; --surface:#ffffff; --ink:#17212e; --muted:#5a6673; --line:#d6dbd6; --rule:#e7eae6;
+  --accent:#1f3f7a; --accent-ink:#ffffff; --accent-soft:#e3eaf6;
+  --ok:#1a7a4b; --ok-soft:#e1f2e8; --ng:#c23a2e; --ng-soft:#fbe8e5; --due:#8f5d08; --due-soft:#faefd8;
+  --busy:#8d969f; --sat:#1d66c9; --sun:#c23a2e;
+  --display:"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;
+  --body:"BIZ UDPGothic","Hiragino Sans","Yu Gothic","Noto Sans JP","Meiryo",sans-serif;
+  --r:12px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){ :root{
+  --bg:#11161b; --surface:#1a2129; --ink:#e7ecef; --muted:#9aa7b2; --line:#2e3944; --rule:#243039;
+  --accent:#9bbcf5; --accent-ink:#0c1a33; --accent-soft:#1c2c47;
+  --ok:#5fc58f; --ok-soft:#143424; --ng:#f2857a; --ng-soft:#3c1c19; --due:#e3ad52; --due-soft:#392b11;
+  --busy:#7d8893; --sat:#74acff; --sun:#ff8177;
+  color-scheme:dark } }
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:1rem;line-height:1.7;overflow-wrap:anywhere}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,p{margin:0}
+.wrap{max-width:720px;margin:0 auto;padding:20px 16px 64px;display:flex;flex-direction:column;gap:16px}
+.wrap.wide{max-width:1240px}
+.lede{color:var(--muted);font-size:.92rem}
+.eyebrow{font-size:.78rem;font-weight:700;letter-spacing:.08em;color:var(--muted)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:12px}
+.panel h2{font-size:1.05rem}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 16px;font-weight:700;min-height:48px;color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:6px;text-align:center}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.small{min-height:36px;padding:4px 12px;font-size:.88rem}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.linkbtn{border:0;background:none;padding:6px 2px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;font-size:.88rem;align-self:flex-start}
+.navrow{display:flex;gap:10px}
+.navrow > *{flex:1}
+
+/* ---------- sign-in and registration (same as the drill) ---------- */
+.gate{display:flex;flex-direction:column;gap:18px}
+.hero{display:flex;flex-direction:column;gap:2px;padding-top:6px}
+.hero h1{font-family:var(--display);font-weight:800;font-size:2.1rem;line-height:1.2}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-size:.88rem;font-weight:700}
+.field input{border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;min-height:48px;font-size:1rem;background:var(--surface);width:100%}
+.field input:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
+.field small{color:var(--muted);font-size:.8rem}
+.or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:.85rem}
+.or::before,.or::after{content:"";flex:1;border-top:1px solid var(--line)}
+.err{color:var(--ng);background:var(--ng-soft);border-radius:8px;padding:8px 12px;font-size:.88rem;margin:0}
+.err:empty{display:none}
+.okmsg{color:var(--ok);background:var(--ok-soft);border-radius:8px;padding:8px 12px;font-size:.88rem;margin:0}
+.okmsg:empty{display:none}
+.notice{font-size:.85rem;color:var(--due);background:var(--due-soft);border-radius:8px;padding:8px 12px}
+.acct{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 14px;font-size:.92rem;margin:0}
+.acct dt{color:var(--muted)}
+.acct dd{margin:0}
+.spin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;margin:40px auto 8px;animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){ .spin{animation:none} }
+.loading{padding:48px 0;text-align:center;color:var(--muted)}
+
+/* ---------- the week ---------- */
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 16px;border-bottom:2px solid var(--ink);padding-bottom:10px}
+.top h1{font-family:var(--display);font-weight:800;font-size:clamp(1.8rem,5vw,2.3rem);line-height:1.15}
+.upd{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;font-size:.85rem;color:var(--muted)}
+.upd b{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
+.stale{font-size:.88rem;color:var(--due);background:var(--due-soft);border-radius:8px;padding:8px 12px}
+.weeks{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 4px;scrollbar-width:thin}
+.weeks button{flex:none;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 16px;min-height:40px;font-weight:700;font-size:.92rem;font-variant-numeric:tabular-nums}
+.weeks button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.weeks small{font-weight:400;font-size:.8rem;opacity:.85;margin-left:2px}
+.days{display:grid;gap:8px}
+.day{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;display:flex;gap:12px;align-items:flex-start}
+.dayhead{flex:0 0 4.6em;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.day h2{display:flex;flex-direction:column;line-height:1.25;font-size:1rem}
+.day h2 .dd{font-size:1.15rem;font-weight:700;font-variant-numeric:tabular-nums}
+.day h2 .dw{font-size:.82rem;color:var(--muted);font-weight:700}
+.day.sat h2 .dw{color:var(--sat)}
+.day.sun h2 .dw{color:var(--sun)}
+.day.today{border-color:var(--accent);box-shadow:inset 4px 0 0 var(--accent)}
+.day.past{opacity:.55}
+.badge{align-self:flex-start;margin-top:4px;font-size:.72rem;font-weight:700;background:var(--accent);color:var(--accent-ink);border-radius:999px;padding:0 8px;line-height:1.7}
+.items{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;flex:1}
+.it{border-left:4px solid var(--accent);padding:1px 0 1px 9px;display:flex;flex-direction:column;line-height:1.4}
+.it .tm{font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.it .tt{font-weight:700;font-size:.95rem}
+.it.b{border-left-color:var(--busy)}
+.it.b .tt{color:var(--muted);font-weight:400}
+.it.f{border-left-style:dotted}
+.none{color:var(--muted);font-size:.85rem;padding-top:2px}
+@media (min-width:900px){
+  .days{grid-template-columns:repeat(7,minmax(0,1fr))}
+  .day{flex-direction:column;gap:8px;min-height:160px}
+  .dayhead{flex:none;flex-direction:row;align-items:center;justify-content:space-between;gap:6px;width:100%}
+  .day h2{flex-direction:row;align-items:baseline;gap:6px}
+  .day.today{box-shadow:inset 0 4px 0 var(--accent)}
+  .badge{margin-top:0}
+}
+.legend{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:.82rem;color:var(--muted);margin:0;padding:0;list-style:none}
+.legend li{display:flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:4px;height:1.1em;background:var(--accent)}
+.legend i.b{background:var(--busy)}
+.legend i.f{background:none;border-left:4px dotted var(--accent)}
+.foot{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding-top:12px;font-size:.85rem;color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:999px;font-size:.9rem;z-index:40;max-width:90%}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main class="wrap" id="app"><p class="loading">読み込んでいます…</p></main>
+<div id="toast" class="toast" hidden role="status"></div>
+<script src="../js/config.js"></script>
+<script src="../js/fb.js"></script>
+<script>
+(function(){
+'use strict';
+// 松井の予定（ゼミ生用）。予定は毎朝 GitHub Actions が schedule/data.json に暗号化して置く（schedule/build.py）。
+// 開けるための鍵は Firestore の schedule/key にあり、先生が「見られる」にした学生（scheduleViewers）と先生だけが読める。
+var app = document.getElementById('app');
+var FB = null, USER = null, ME = null, KEY = null, DATA = null, WEEK = -1;
+var WD = ['日', '月', '火', '水', '木', '金', '土'];
+var FBMSG = {
+  'auth/invalid-email': 'メールアドレスの形が正しくありません。',
+  'auth/missing-password': 'パスワードを入れてください。',
+  'auth/weak-password': 'パスワードは6文字以上にしてください。',
+  'auth/email-already-in-use': 'このメールアドレスはもう登録されています。「ログイン」を押してください。',
+  'auth/invalid-credential': 'メールアドレスかパスワードが違います。',
+  'auth/invalid-login-credentials': 'メールアドレスかパスワードが違います。',
+  'auth/wrong-password': 'メールアドレスかパスワードが違います。',
+  'auth/user-not-found': 'メールアドレスかパスワードが違います。',
+  'auth/user-disabled': 'このアカウントは使えなくなっています。先生に知らせてください。',
+  'auth/too-many-requests': '何度も失敗したため、しばらく待ってからやり直してください。',
+  'auth/network-request-failed': '通信できませんでした。電波の状態を確かめてください。',
+  'auth/popup-blocked': 'ログイン用の画面が開けませんでした。ポップアップを許可するか、メールアドレスでログインしてください。',
+  'auth/unauthorized-domain': 'このアドレスからのログインがまだ許可されていません（先生の設定待ち）。',
+  'auth/operation-not-allowed': 'このログイン方法がまだオンになっていません（先生の設定待ち）。',
+  'auth/web-storage-unsupported': 'このブラウザの設定ではログインできません。プライベートブラウズをやめるか、別のブラウザで開いてください。',
+  'unavailable': '通信できませんでした。電波の状態を確かめてください。'
+};
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function fbMsg(e, fallback){ var c = e && e.code; return FBMSG[c] || (fallback + (c ? '（' + c + '）' : '')); }
+function val(id){ var e = document.getElementById(id); return e ? e.value : ''; }
+function setMsg(id, t){ var e = document.getElementById(id); if (e) e.textContent = t; }
+function busy(on){ [].forEach.call(app.querySelectorAll('.gate button'), function(b){ b.disabled = on; }); }
+function toast(msg){ var t = document.getElementById('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function(){ t.hidden = true; }, 2600); }
+function b64(s){ var bin = atob(s), a = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a; }
+
+/* ---------- dates (always Japan time) ---------- */
+var JFMT = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Tokyo', year:'numeric', month:'2-digit', day:'2-digit'});
+function todayJST(){ return JFMT.format(new Date()); }
+function addDays(iso, n){ var d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+function dow(iso){ return new Date(iso + 'T00:00:00Z').getUTCDay(); }
+function monday(iso){ return addDays(iso, -((dow(iso) + 6) % 7)); }
+function md(iso){ var p = iso.split('-'); return (+p[1]) + '/' + (+p[2]); }
+function hm(s){ return s ? s.replace(/^0(\d)/, '$1') : ''; }
+function when(it){ return it.a ? '終日' : it.s && it.e ? hm(it.s) + '–' + hm(it.e) : it.s ? hm(it.s) + '〜' : '〜' + hm(it.e); }
+function stamp(iso){
+  var d = new Date(iso); if (isNaN(d)) return '';
+  var p = {}; new Intl.DateTimeFormat('ja-JP', {timeZone:'Asia/Tokyo', month:'numeric', day:'numeric', weekday:'short', hour:'numeric', minute:'2-digit', hour12:false})
+    .formatToParts(d).forEach(function(x){ p[x.type] = x.value; });
+  return p.month + '月' + p.day + '日（' + p.weekday + '）' + p.hour + ':' + p.minute;
+}
+
+/* ---------- sign-in, registration, waiting ---------- */
+function hero(){ return '<header class="hero"><p class="eyebrow">ゼミ生用</p><h1>松井の予定</h1></header>'; }
+function gate(h){ app.className = 'wrap'; app.innerHTML = '<div class="gate">' + hero() + h + '</div>'; }
+function gateWait(msg){ gate('<div role="status"><div class="spin" aria-hidden="true"></div><p class="loading" style="padding:0">' + esc(msg) + '</p></div>'); }
+function gateErr(msg){
+  gate('<section class="panel"><p class="err">' + esc(msg) + '</p><button type="button" class="btn primary" data-act="recheck">もう一度読み込む</button>' +
+    '<button type="button" class="linkbtn" data-act="logout">ログアウトする</button></section>');
+}
+function gateLogin(){
+  gate('<section class="panel"><h2>ログイン</h2><p class="lede">国試ドリルと同じアカウントでログインします。先生が「見られる」にしたゼミ生だけが見られます。</p>' +
+    '<button type="button" class="btn primary" data-act="g-login">Googleアカウントでログイン</button>' +
+    '<p class="or">またはメールアドレスで</p>' +
+    '<div class="field"><label for="lmail">メールアドレス</label><input id="lmail" type="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false"></div>' +
+    '<div class="field"><label for="lpass">パスワード</label><input id="lpass" type="password" autocomplete="current-password" minlength="6"><small>国試ドリルで使っていない人は「はじめて使う」を押すと、このパスワード（6文字以上）で登録されます。</small></div>' +
+    '<p class="err" id="lerr" role="alert"></p><p class="okmsg" id="lok" role="status"></p>' +
+    '<div class="navrow"><button type="button" class="btn" data-act="e-signup">はじめて使う</button><button type="button" class="btn primary" data-act="e-login">ログイン</button></div>' +
+    '<button type="button" class="linkbtn" data-act="e-reset">パスワードを忘れたとき</button></section>');
+}
+function gateJoin(){
+  gate('<section class="panel"><h2>はじめに登録します</h2><p class="lede">国試ドリルと同じ登録です。先生から聞いたクラスコードと、学籍番号・名前を入れてください。</p>' +
+    '<div class="field"><label for="jcode">クラスコード</label><input id="jcode" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="16"></div>' +
+    '<div class="field"><label for="jsid">学籍番号</label><input id="jsid" autocomplete="off" maxlength="20"></div>' +
+    '<div class="field"><label for="jname">名前</label><input id="jname" autocomplete="name" maxlength="40"><small>先生が見てわかる名前（例：山田 花子）</small></div>' +
+    '<p class="err" id="jerr" role="alert"></p><button type="button" class="btn primary" data-act="m-join">登録する</button>' +
+    '<p class="lede">ログイン中：' + esc(USER && USER.email) + '　<button type="button" class="linkbtn" data-act="logout">別のアカウントにする</button></p></section>');
+}
+function gateNotYet(justJoined){
+  gate('<section class="panel"><h2>' + (justJoined ? '登録しました' : 'まだ見られません') + '</h2>' +
+    '<p class="lede">この予定表は、先生が「見られる」にしたゼミ生だけが見られます。先生に「予定表を見たい」と伝えてください。見られるようになったら、下のボタンで確かめられます。</p>' +
+    '<dl class="acct"><dt>登録名</dt><dd>' + esc(ME && ME.name) + (ME && ME.sid ? '（' + esc(ME.sid) + '）' : '') + '</dd><dt>アカウント</dt><dd>' + esc(USER && USER.email) + '</dd></dl>' +
+    '<button type="button" class="btn primary" data-act="recheck">もう一度確かめる</button>' +
+    '<button type="button" class="linkbtn" data-act="logout">別のアカウントにする</button></section>');
+}
+function fail(e){
+  var c = e && e.code;
+  if (c === 'nokey') gateErr('予定表の準備がまだ終わっていません（先生の設定待ち）。');
+  else if (c === 'nodata') gateErr('まだ予定が載っていません（毎朝の自動更新を待っています）。');
+  else if (c === 'kid' || c === 'badkey') gateErr('予定表を開けませんでした。鍵が新しくなったばかりかもしれません。しばらくしてから読み込み直し、続くときは先生に知らせてください。');
+  else if (c === 'net') gateErr(navigator.onLine === false ? 'オフラインのため読み込めません。電波のあるところで開き直してください。' : '予定を読み込めませんでした。通信の状態を確かめてください。');
+  else gateErr(fbMsg(e, '読み込めませんでした。'));
+}
+
+/* ---------- loading ---------- */
+function enter(u){
+  USER = u; KEY = null; DATA = null;
+  gateWait('読み込んでいます…');
+  var fx = FB.fx;
+  fx.getDoc(fx.doc(FB.db, 'schedule', 'key')).then(function(s){
+    if (!s.exists() || !s.data().pkcs8) throw {code:'nokey'};
+    KEY = s.data();
+    return loadData();
+  }).catch(function(e){
+    if (e && e.code === 'permission-denied') return checkMember(false);
+    fail(e);
+  });
+}
+function checkMember(justJoined){
+  var fx = FB.fx;
+  return fx.getDoc(fx.doc(FB.db, 'members', USER.uid)).then(function(s){
+    if (!s.exists()){ gateJoin(); return; }
+    ME = s.data(); gateNotYet(justJoined);
+  }).catch(fail);
+}
+function loadData(quiet){
+  if (!quiet) gateWait('予定を読み込んでいます…');
+  return fetch('data.json', {cache:'no-cache'}).then(function(r){   // no-cache: いつもサーバーに新しいものがないか確かめる（ドリルの service worker もこのときはネットを先に見る）
+    if (r.status === 404) throw {code:'nodata'};
+    if (!r.ok) throw {code:'net'};
+    return r.json();
+  }, function(){ throw {code:'net'}; }).then(function(d){
+    if (d.kid !== KEY.kid) throw {code:'kid'};
+    return openData(d).then(function(s){ s.updated = d.updated; DATA = s; render(); });
+  });
+}
+function openData(d){
+  var sub = crypto.subtle;
+  return sub.importKey('pkcs8', b64(KEY.pkcs8), {name:'RSA-OAEP', hash:'SHA-256'}, false, ['decrypt'])
+    .then(function(pk){ return sub.decrypt({name:'RSA-OAEP'}, pk, b64(d.ek)); })
+    .then(function(raw){ return sub.importKey('raw', raw, {name:'AES-GCM'}, false, ['decrypt']); })
+    .then(function(ak){ return sub.decrypt({name:'AES-GCM', iv:b64(d.iv), additionalData:new TextEncoder().encode(d.updated)}, ak, b64(d.ct)); })
+    .then(function(pt){ return JSON.parse(new TextDecoder().decode(pt)); }, function(){ throw {code:'badkey'}; });
+}
+
+/* ---------- the week ---------- */
+function render(){
+  var today = todayJST(), thisMon = monday(today), weeks = [], d;
+  for (d = DATA.from; d < DATA.to; d = addDays(d, 7)) weeks.push(d);
+  if (WEEK < 0 || WEEK >= weeks.length){ WEEK = 0; weeks.forEach(function(w, i){ if (w === thisMon) WEEK = i; }); }
+  var byDay = {};
+  DATA.items.forEach(function(it){ (byDay[it.d] = byDay[it.d] || []).push(it); });
+  var age = Date.now() - Date.parse(DATA.updated);
+  var h = '<header class="top"><div><p class="eyebrow">ゼミ生用</p><h1>松井の予定</h1></div>' +
+    '<div class="upd"><span>最終更新 <b>' + esc(stamp(DATA.updated)) + '</b></span><button type="button" class="btn small" data-act="refresh">最新にする</button></div></header>';
+  if (age > 36 * 3600 * 1000) h += '<p class="stale">自動更新が止まっているようです。そのあとに入った予定は載っていないかもしれません。</p>';
+  h += '<div class="weeks" role="group" aria-label="週の切り替え">' + weeks.map(function(w, i){
+    var label = w === thisMon ? '今週' : w === addDays(thisMon, 7) ? '来週' : w === addDays(thisMon, -7) ? '先週' : md(w) + '〜';
+    return '<button type="button" data-act="week" data-i="' + i + '" aria-pressed="' + (i === WEEK) + '">' + label + (/〜$/.test(label) ? '' : '<small>' + md(w) + '〜</small>') + '</button>';
+  }).join('') + '</div><div class="days">';
+  for (var i = 0; i < 7; i++){
+    d = addDays(weeks[WEEK], i);
+    var wd = dow(d), list = byDay[d] || [];
+    var cls = 'day' + (wd === 6 ? ' sat' : wd === 0 ? ' sun' : '') + (d === today ? ' today' : d < today ? ' past' : '');
+    h += '<section class="' + cls + '" aria-label="' + md(d) + '（' + WD[wd] + '）' + (d === today ? '・今日' : '') + '">' +
+      '<div class="dayhead"><h2><span class="dd">' + md(d) + '</span><span class="dw">' + WD[wd] + '曜</span></h2>' + (d === today ? '<span class="badge">今日</span>' : '') + '</div>' +
+      (list.length ? '<ul class="items">' + list.map(function(it){
+        return '<li class="it' + (it.k === 'b' ? ' b' : '') + (it.f ? ' f' : '') + '"><span class="tm">' + esc(when(it)) + '</span><span class="tt">' + esc(it.t) + '</span></li>';
+      }).join('') + '</ul>' : '<p class="none">予定なし</p>') + '</section>';
+  }
+  h += '</div><ul class="legend"><li><i></i>授業・会議などの予定</li><li><i class="b"></i>そのほかの予定（中身は出していません）</li><li><i class="f"></i>点線は「空き」として入れてある予定</li></ul>' +
+    '<p class="lede">毎朝5時ごろ、松井のカレンダーから自動で作っています。空いている時間でも、研究室にいるとは限りません。</p>' +
+    '<div class="foot"><span>' + esc(USER.email) + '</span><button type="button" class="linkbtn" data-act="logout">ログアウト</button></div>';
+  app.className = 'wrap wide'; app.innerHTML = h;
+}
+
+/* ---------- actions ---------- */
+function join(el){
+  var code = val('jcode').toUpperCase().replace(/[\s\-‐－ー]/g, ''), sid = val('jsid').trim(), name = val('jname').trim();
+  if (!code || !sid || !name){ setMsg('jerr', 'クラスコード・学籍番号・名前をすべて入れてください。'); return; }
+  if (!/^[A-Z0-9]{4,16}$/.test(code)){ setMsg('jerr', 'クラスコードは英字と数字です。先生から聞いたとおりに入れてください。'); return; }
+  setMsg('jerr', ''); busy(true); el.textContent = '登録しています…';
+  var fx = FB.fx, email = (USER && USER.email) || '';
+  fx.setDoc(fx.doc(FB.db, 'members', USER.uid), {code:code, sid:sid, name:name, email:email, joinedAt:fx.serverTimestamp()}).then(function(){
+    ME = {code:code, sid:sid, name:name, email:email}; gateNotYet(true);
+  }, function(e){
+    busy(false); el.textContent = '登録する';
+    setMsg('jerr', e && e.code === 'permission-denied' ? 'クラスコードが違うか、受付が終わっています。先生に確かめてください。' : fbMsg(e, '登録できませんでした。'));
+  });
+}
+function emailAuth(isNew){
+  var fx = FB.fx, m = val('lmail').trim(), p = val('lpass');
+  if (!m || !p){ setMsg('lerr', 'メールアドレスとパスワードを入れてください。'); return; }
+  if (isNew && p.length < 6){ setMsg('lerr', 'パスワードは6文字以上にしてください。'); return; }
+  setMsg('lerr', ''); setMsg('lok', ''); busy(true);
+  (isNew ? fx.createUserWithEmailAndPassword : fx.signInWithEmailAndPassword)(FB.auth, m, p).catch(function(e){
+    busy(false); setMsg('lerr', fbMsg(e, isNew ? '登録できませんでした。' : 'ログインできませんでした。'));
+  });
+}
+var ACT = {
+  'g-login': function(){
+    var fx = FB.fx; setMsg('lerr', ''); busy(true);
+    fx.signInWithPopup(FB.auth, new fx.GoogleAuthProvider()).catch(function(e){
+      busy(false);
+      if (e && (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request')) return;
+      setMsg('lerr', fbMsg(e, 'Googleでログインできませんでした。'));
+    });
+  },
+  'e-login': function(){ emailAuth(false); },
+  'e-signup': function(){ emailAuth(true); },
+  'e-reset': function(){
+    var m = val('lmail').trim(); if (!m){ setMsg('lerr', '先にメールアドレスを入れてください。'); return; }
+    FB.fx.sendPasswordResetEmail(FB.auth, m).then(function(){ setMsg('lok', 'パスワードを決め直すためのメールを送りました。届かないときは、迷惑メールのフォルダも見てください。'); },
+      function(e){ setMsg('lerr', fbMsg(e, 'メールを送れませんでした。')); });
+  },
+  'm-join': function(el){ join(el); },
+  'recheck': function(){ if (USER) enter(USER); else location.reload(); },
+  'refresh': function(el){
+    el.disabled = true;
+    loadData(true).then(function(){ toast('最新にしました'); }, function(e){ el.disabled = false; toast(e && e.code === 'net' ? '読み込めませんでした。通信の状態を確かめてください。' : '読み込めませんでした。'); });
+  },
+  'week': function(el){ WEEK = +el.getAttribute('data-i'); render(); },
+  'logout': function(){ FB.fx.signOut(FB.auth).catch(function(){}).then(function(){ location.replace(location.pathname); }); }
+};
+document.addEventListener('click', function(e){
+  var el = e.target.closest && e.target.closest('[data-act]'); if (!el || el.disabled) return;
+  var f = ACT[el.getAttribute('data-act')]; if (f) f(el, e);
+});
+document.addEventListener('keydown', function(e){
+  if (e.key !== 'Enter') return;
+  var id = e.target && e.target.id;
+  if (id === 'lpass' || id === 'lmail'){ e.preventDefault(); ACT['e-login'](); }
+  else if (id === 'jcode' || id === 'jsid' || id === 'jname'){ e.preventDefault(); var b = app.querySelector('[data-act="m-join"]'); if (b && !b.disabled) join(b); }
+});
+
+/* ---------- start ---------- */
+var C = window.KOKUSHI_CONFIG, fx = window.FBX;
+if (!fx || !C || !C.firebase || !C.firebase.apiKey){
+  gate('<section class="panel"><h2>準備中です</h2><p class="lede">まだ設定が終わっていません。</p></section>');
+} else if (!window.crypto || !crypto.subtle){
+  gate('<section class="panel"><h2>このブラウザでは開けません</h2><p class="lede">新しいブラウザ（Safari・Chrome・Edge など）で開いてください。</p></section>');
+} else {
+  var fapp = fx.initializeApp(C.firebase);
+  FB = {auth:fx.getAuth(fapp), db:fx.initializeFirestore(fapp, {localCache:fx.memoryLocalCache()}), fx:fx};
+  gateWait('読み込んでいます…');
+  fx.onAuthStateChanged(FB.auth, function(u){
+    if (!u){ USER = null; gateLogin(); return; }
+    if (USER && USER.uid === u.uid) return;
+    enter(u);
+  });
+}
+})();
+</script>
+</body>
+</html>

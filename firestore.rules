@@ -19,6 +19,11 @@ service cloud.firestore {
       return request.auth != null
         && exists(/databases/$(database)/documents/members/$(request.auth.uid));
     }
+    // 予定表（schedule/）を見てよい学生：クラスコードで登録していて、先生が「見られる」にした人
+    function isViewer() {
+      return isMember()
+        && exists(/databases/$(database)/documents/scheduleViewers/$(request.auth.uid));
+    }
     function validProfile(d) {
       return d.sid is string && d.sid.size() > 0 && d.sid.size() <= 20
         && d.name is string && d.name.size() > 0 && d.name.size() <= 40;
@@ -75,6 +80,17 @@ service cloud.firestore {
       allow read: if isSelf(uid) || isAdmin();
       allow create, update: if isSelf(uid) && isMember();
       allow delete: if isAdmin();
+    }
+
+    // 予定表の鍵（schedule/key）：先生が「見られる」にした学生と先生だけが読める。書けるのは先生だけ
+    match /schedule/{docId} {
+      allow read: if isAdmin() || isViewer();
+      allow write: if isAdmin();
+    }
+    // 予定表を見られる学生の一覧：先生が決める（本人は自分の分だけ読める）
+    match /scheduleViewers/{uid} {
+      allow read: if isSelf(uid) || isAdmin();
+      allow write: if isAdmin();
     }
   }
 }

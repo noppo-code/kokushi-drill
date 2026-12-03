@@ -1,0 +1,4 @@
+icalendar==7.3.2
+recurring-ical-events==3.8.2
+x-wr-timezone==2.0.1
+cryptography==51.0.0

@@ -87,6 +87,11 @@ td.nm small{color:var(--muted)}
 .modal{position:fixed;inset:0;background:rgba(10,15,20,.55);display:grid;place-items:center;padding:20px;z-index:30}
 .modal > div{background:var(--surface);border-radius:14px;padding:20px;max-width:440px;width:100%;display:flex;flex-direction:column;gap:14px}
 .navrow{display:flex;gap:10px}.navrow > *{flex:1}
+.sub{margin:4px 0 0;font-size:.95rem}
+.vlist{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:10px}
+.vlist li{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--rule)}
+.vlist li:first-child{border-top:0}
+.vlist small{color:var(--muted)}
 .loading{padding:48px 0;text-align:center;color:var(--muted)}
 [hidden]{display:none!important}
 @media (max-width:600px){ th,td{padding:7px 8px} .code .cv{font-size:1.4rem} }
@@ -110,7 +115,8 @@ let BOOK = 'igaku';
 const bk = () => BOOKS[BOOK];
 const ALPH = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const app = document.getElementById('app');
-const ST = {user:null, info:null, keys:{}, codes:[], members:[], sums:{}, q:'', sort:'sid', err:'', bookErr:'', info2:null, loaded:false, denied:false};
+const ST = {user:null, info:null, keys:{}, codes:[], members:[], sums:{}, q:'', sort:'sid', err:'', bookErr:'', info2:null, loaded:false, denied:false,
+  sched:{pub:null, data:null, key:null, viewers:[], denied:false, err:''}, sq:''};
 let FB = null;
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -135,6 +141,18 @@ const hashKey = () => { const m = /(?:^#|&)k=([A-Za-z0-9_-]{43})(?:&|$)/.exec(lo
 function b64u(s){ s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; const bin = atob(s), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a; }
 async function kidOf(k){ const h = new Uint8Array(await crypto.subtle.digest('SHA-256', b64u(k))); return Array.from(h.slice(0, 8), b => b.toString(16).padStart(2, '0')).join(''); }
 function newCode(){ const r = crypto.getRandomValues(new Uint8Array(6)); return Array.from(r, b => ALPH[b % ALPH.length]).join(''); }
+// 予定表の秘密鍵（設定用リンク admin.html#sk=…）。鍵IDは、対になる公開鍵（schedule/pubkey.json）のSHA-256の先頭16桁
+const hashSKey = () => { const m = /(?:^#|&)sk=([A-Za-z0-9_-]{100,4000})(?:&|$)/.exec(location.hash); return m ? m[1] : ''; };
+const std64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s); };
+async function kidOfPrivate(k){
+  const sub = crypto.subtle;
+  const pk = await sub.importKey('pkcs8', b64u(k), {name:'RSA-OAEP', hash:'SHA-256'}, true, ['decrypt']);
+  const j = await sub.exportKey('jwk', pk);
+  const pub = await sub.importKey('jwk', {kty:'RSA', n:j.n, e:j.e, alg:'RSA-OAEP-256', ext:true}, {name:'RSA-OAEP', hash:'SHA-256'}, true, ['encrypt']);
+  const h = new Uint8Array(await sub.digest('SHA-256', await sub.exportKey('spki', pub)));
+  return Array.from(h.slice(0, 8), b => b.toString(16).padStart(2, '0')).join('');
+}
+const fmtDT = d => (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
 function msg(e, fallback){
   const c = e && e.code;
   if (c === 'permission-denied') return 'このアカウントには先生用の権限がありません。データベースのルール（firestore.rules）に書いたアドレスと、ログインしたアドレスが同じか確かめてください。';
@@ -175,6 +193,34 @@ function codesHTML(){
       '<div class="row"><button type="button" class="btn small" data-act="copy-code" data-code="' + esc(c.id) + '">コピー</button><button type="button" class="btn small" data-act="toggle-code" data-code="' + esc(c.id) + '">' + (c.active ? '受付を止める' : '受付を再開') + '</button></div></div>').join('') + '</div>'
       : '<p class="state warn">まだクラスコードがありません。下で作ってください。</p>') +
     '<div class="row"><input type="text" id="clabel" maxlength="40" placeholder="名前（例：2年生 2026年度）" aria-label="クラスコードの名前" class="grow"><button type="button" class="btn primary" data-act="new-code">新しいコードを作る</button></div></section>';
+}
+function scheduleHTML(){
+  const S = ST.sched, k = hashSKey(), pubKid = S.pub && S.pub.kid, have = !!(S.key && S.key.kid && S.key.kid === pubKid), day = 36 * 3600e3;
+  let h = '<section class="panel"><h2>予定表（ゼミ生用）</h2><p class="lede">毎朝、先生のカレンダーから自動で作る予定表です。授業・会議など以外は「予定あり」と時間だけにして、暗号化して載せています。ここで「見られる」にした学生だけが開けます。　<a href="schedule/" target="_blank" rel="noopener">予定表を開く</a></p>';
+  if (S.denied) return h + '<p class="state warn"><b>まだです</b><span>予定表のためのデータベースのルールが、まだ公開されていません。Firestore の「ルール」に新しいルール（firestore.rules）を貼り付けて公開してください。</span></p></section>';
+  if (S.err) h += '<p class="state ng">' + esc(S.err) + '</p>';
+  if (have) h += '<p class="state ok"><b>鍵</b><span>登録済み（鍵ID ' + esc(S.key.kid) + '）</span></p>';
+  else if (k) h += '<div class="row" id="skeyrow"><span class="grow">このページのアドレスに付いている予定表の鍵を確かめています…</span></div>';
+  else if (S.key && S.key.kid) h += '<p class="state warn"><b>鍵</b><span>登録済みの鍵（鍵ID ' + esc(S.key.kid) + '）が、いま公開中の公開鍵（鍵ID ' + esc(pubKid || '?') + '）と合いません。Claudeから新しい設定用リンクをもらってください。</span></p>';
+  else h += '<p class="state warn"><b>鍵</b><span>まだ登録されていません。Claudeから届いた「設定用リンク」（admin.html#sk= で始まるアドレス）を開くと、ここに登録ボタンが出ます。</span></p>';
+  const D = S.data;
+  if (!D) h += '<p class="state warn"><b>更新</b><span>まだ一度も予定が載っていません（GitHub の自動更新の設定待ち）。</span></p>';
+  else {
+    const t = new Date(D.updated), old = Date.now() - t > day;
+    h += '<p class="state ' + (old ? 'warn' : 'ok') + '"><b>更新</b><span>最終更新 ' + esc(fmtDT(t)) + (old ? '　自動更新が止まっているようです。GitHub の Actions を確かめてください。' : '') +
+      (pubKid && D.kid !== pubKid ? '　（公開鍵が新しくなったので、次の更新で新しい鍵に切りかわります）' : '') + '</span></p>';
+  }
+  const vs = S.viewers.slice().sort((a, b) => String(a.sid).localeCompare(String(b.sid), 'ja', {numeric:true}));
+  h += '<h3 class="sub">見られる学生（' + vs.length + '人）</h3>' + (vs.length ? '<ul class="vlist">' + vs.map(v => '<li><span class="grow"><b>' + esc(v.name) + '</b> <small>' + esc(v.sid) + (v.email ? '・' + esc(v.email) : '') + '</small></span><button type="button" class="btn small" data-act="sv-del" data-uid="' + esc(v.uid) + '">外す</button></li>').join('') + '</ul>'
+    : '<p class="lede">まだいません。下で学生を探して追加してください。</p>');
+  const q = ST.sq.trim().toLowerCase(), vset = new Set(vs.map(v => v.uid));
+  h += '<div class="row"><input type="search" id="svq" value="' + esc(ST.sq) + '" placeholder="学籍番号・名前で学生を探して追加" aria-label="予定表を見られるようにする学生を探す" class="grow"></div>';
+  if (q){
+    const hits = ST.members.filter(m => !vset.has(m.uid) && (m.sid + ' ' + m.name + ' ' + m.email).toLowerCase().indexOf(q) >= 0).slice(0, 12);
+    h += hits.length ? '<ul class="vlist">' + hits.map(m => '<li><span class="grow"><b>' + esc(m.name) + '</b> <small>' + esc(m.sid) + '・' + esc(m.email) + '</small></span><button type="button" class="btn small primary" data-act="sv-add" data-uid="' + esc(m.uid) + '">見られるようにする</button></li>').join('') + '</ul>'
+      : '<p class="lede">見つかりません。まだ登録していない学生は、予定表のページ（または国試ドリル）でクラスコードを入れて登録してもらうと、ここに出ます。</p>';
+  }
+  return h + '</section>';
 }
 function rows(){
   const d = today(), code = {}; ST.codes.forEach(c => { code[c.id] = c; });
@@ -224,8 +270,17 @@ function studentsHTML(){
 }
 function render(){
   if (!ST.loaded){ app.innerHTML = head() + '<p class="loading">読み込んでいます…</p>'; return; }
-  app.innerHTML = head() + (ST.err ? '<p class="state ng">' + esc(ST.err) + '</p>' : '') + setupHTML() + codesHTML() + studentsHTML();
-  checkKey();
+  app.innerHTML = head() + (ST.err ? '<p class="state ng">' + esc(ST.err) + '</p>' : '') + setupHTML() + codesHTML() + scheduleHTML() + studentsHTML();
+  checkKey(); checkSKey();
+}
+async function checkSKey(){
+  const k = hashSKey(), row = document.getElementById('skeyrow'), pub = ST.sched.pub;
+  if (!k || !row) return;
+  let kid = '';
+  try { kid = await kidOfPrivate(k); }
+  catch (e){ row.innerHTML = '<p class="state ng">このリンクの鍵を読み取れませんでした。リンクが途中で切れていないか確かめてください。</p>'; return; }
+  if (!pub || kid !== pub.kid){ row.innerHTML = '<p class="state ng">このリンクの鍵（鍵ID ' + esc(kid) + '）は、いま公開中の予定表の公開鍵' + (pub ? '（鍵ID ' + esc(pub.kid) + '）' : '') + 'と合いません。新しい設定用リンクをClaudeにもらってください。</p>'; return; }
+  row.innerHTML = '<span class="grow">このページのアドレスに付いている予定表の鍵は、公開中の公開鍵と合っています。</span><button type="button" class="btn primary" data-act="set-skey">予定表の鍵を登録する</button>';
 }
 async function checkKey(){
   const k = hashKey(), row = document.getElementById('keyrow');
@@ -263,7 +318,20 @@ async function loadAll(){
     if (e && e.code === 'permission-denied'){ ST.denied = true; vNotAdmin(); return; }
     ST.err = msg(e, '読み込めませんでした。');
   }
+  await loadSched();
   ST.loaded = true; render();
+}
+async function loadSched(){
+  const S = ST.sched; S.err = ''; S.denied = false;
+  [S.pub, S.data] = await Promise.all(['schedule/pubkey.json', 'schedule/data.json'].map(u => fetch(u, {cache:'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null)));
+  try {
+    const [key, vs] = await Promise.all([fx.getDoc(fx.doc(FB.db, 'schedule', 'key')), fx.getDocs(fx.collection(FB.db, 'scheduleViewers'))]);
+    S.key = key.exists() ? {kid:key.data().kid} : null;
+    S.viewers = vs.docs.map(d => Object.assign({uid:d.id}, d.data()));
+  } catch (e){
+    if (e && e.code === 'permission-denied') S.denied = true;
+    else S.err = msg(e, '予定表の設定を読み込めませんでした。');
+  }
 }
 function csv(){
   const d = today(), esc2 = v => { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
@@ -326,9 +394,34 @@ const ACT = {
     if (!await confirmBox(m.name + '（' + m.sid + '）の登録を取り消し、記録も消します。元に戻せません。', '取り消す')) return;
     try {
       await Promise.all(['members', 'summaries', 'progress'].map(c => fx.deleteDoc(fx.doc(FB.db, c, uid))));
-      await Promise.allSettled(['summaries', 'progress'].map(c => fx.deleteDoc(fx.doc(FB.db, 'books', 'ketsueki', c, uid))));
+      await Promise.allSettled(['summaries', 'progress'].map(c => fx.deleteDoc(fx.doc(FB.db, 'books', 'ketsueki', c, uid))).concat(fx.deleteDoc(fx.doc(FB.db, 'scheduleViewers', uid))));
       toast('登録を取り消しました'); await loadAll();
     } catch (e){ toast(msg(e, '取り消せませんでした。')); }
+  },
+  'set-skey': async el => {
+    const k = hashSKey(); if (!k) return;
+    el.disabled = true;
+    try {
+      const kid = await kidOfPrivate(k);
+      if (!ST.sched.pub || kid !== ST.sched.pub.kid){ el.disabled = false; toast('鍵が公開鍵と合いません'); return; }
+      await fx.setDoc(fx.doc(FB.db, 'schedule', 'key'), {pkcs8:std64(b64u(k)), kid, at:fx.serverTimestamp()});
+      history.replaceState(null, '', location.pathname + location.search);    // the key leaves the address bar
+      toast('予定表の鍵を登録しました'); await loadAll();
+    } catch (e){ el.disabled = false; toast(msg(e, '登録できませんでした。')); }
+  },
+  'sv-add': async el => {
+    const uid = el.getAttribute('data-uid'), m = ST.members.find(x => x.uid === uid); if (!m) return;
+    el.disabled = true;
+    try {
+      await fx.setDoc(fx.doc(FB.db, 'scheduleViewers', uid), {name:m.name || '', sid:m.sid || '', email:m.email || '', at:fx.serverTimestamp()});
+      ST.sq = ''; toast((m.name || '') + ' さんが予定表を見られるようにしました'); await loadAll();
+    } catch (e){ el.disabled = false; toast(msg(e, '追加できませんでした。')); }
+  },
+  'sv-del': async el => {
+    const uid = el.getAttribute('data-uid'), v = ST.sched.viewers.find(x => x.uid === uid); if (!v) return;
+    if (!await confirmBox((v.name || '') + '（' + (v.sid || '') + '）を、予定表を見られる学生から外します。', '外す')) return;
+    try { await fx.deleteDoc(fx.doc(FB.db, 'scheduleViewers', uid)); toast('外しました'); await loadAll(); }
+    catch (e){ toast(msg(e, '外せませんでした。')); }
   },
   book: async el => { BOOK = el.getAttribute('data-book'); ST.q = ''; await loadAll(); },
   csv: () => csv(),
@@ -340,9 +433,11 @@ document.addEventListener('click', e => {
 });
 let qt = null;
 document.addEventListener('input', e => {
-  if (e.target.id !== 'q') return;
-  ST.q = e.target.value; clearTimeout(qt);
-  qt = setTimeout(() => { const pos = e.target.selectionStart; render(); const q = document.getElementById('q'); q.focus(); q.setSelectionRange(pos, pos); }, 250);
+  const id = e.target.id;
+  if (id !== 'q' && id !== 'svq') return;
+  if (id === 'q') ST.q = e.target.value; else ST.sq = e.target.value;
+  clearTimeout(qt);
+  qt = setTimeout(() => { const pos = e.target.selectionStart; render(); const q = document.getElementById(id); q.focus(); q.setSelectionRange(pos, pos); }, 250);
 });
 document.addEventListener('change', e => { if (e.target.id === 'sort'){ ST.sort = e.target.value; render(); } });
 
