@@ -181,7 +181,10 @@ function setupHTML(){
   else if (have) h += '<p class="state ok"><b>登録済み</b><span>いま公開中の問題データ（鍵ID ' + esc(info.kid) + '）を、学生が開ける状態です。</span></p>';
   else h += '<p class="state warn"><b>まだです</b><span>いま公開中の問題データ（鍵ID ' + esc(info.kid) + '）の鍵が登録されていません。このままでは学生が問題を開けません。</span></p>';
   if (ST.info2 && !ST.keys[ST.info2.kid]) h += '<p class="state warn"><b>まだです</b><span>血液浄化の問題データ（鍵ID ' + esc(ST.info2.kid) + '）の鍵が登録されていません。新しい設定用リンクをClaudeにもらってください。</span></p>';
-  if (k && info && !have) h += '<div class="row" id="keyrow"><span class="grow">このページのアドレスに付いている鍵を確かめています…</span></div>';
+  if (ST.info3) h += ST.keys[ST.info3.kid] ? '<p class="state ok"><b>登録済み</b><span>全分野版（国試・ME2種・模試）の問題データ（鍵ID ' + esc(ST.info3.kid) + '）を、学生が開ける状態です。</span></p>'
+    : '<p class="state warn"><b>まだです</b><span>全分野版（国試・ME2種・模試）の問題データ（鍵ID ' + esc(ST.info3.kid) + '）の鍵が登録されていません。Claudeから届いた設定用リンクを開いて登録してください。</span></p>';
+  const lack = [info, ST.info2, ST.info3].some(i => i && !ST.keys[i.kid]);
+  if (k && info && lack) h += '<div class="row" id="keyrow"><span class="grow">このページのアドレスに付いている鍵を確かめています…</span></div>';
   else if (!have && info) h += '<p class="lede">Claudeから届いた「設定用リンク」（admin.html#k= で始まるアドレス）を開くと、ここに登録ボタンが出ます。</p>';
   return h + '</section>';
 }
@@ -275,8 +278,9 @@ async function checkKey(){
   const k = hashKey(), row = document.getElementById('keyrow');
   if (!k || !row || !ST.info) return;
   const kid = await kidOf(k);
-  if (kid !== ST.info.kid){ row.innerHTML = '<p class="state ng">このリンクの鍵（鍵ID ' + esc(kid) + '）は、いま公開中の問題データと合いません。新しい設定用リンクをClaudeにもらってください。</p>'; return; }
-  row.innerHTML = '<span class="grow">このページのアドレスに付いている鍵は、いま公開中の問題データと合っています。</span><button type="button" class="btn primary" data-act="set-key">鍵を登録する</button>';
+  if (![ST.info, ST.info2, ST.info3].some(i => i && i.kid === kid)){ row.innerHTML = '<p class="state ng">このリンクの鍵（鍵ID ' + esc(kid) + '）は、公開中のどの問題データとも合いません。新しい設定用リンクをClaudeにもらってください。</p>'; return; }
+  if (ST.keys[kid]){ row.innerHTML = '<p class="state ok"><b>登録済み</b><span>このリンクの鍵（鍵ID ' + esc(kid) + '）は、もう登録されています。</span></p>'; return; }
+  row.innerHTML = '<span class="grow">このページのアドレスに付いている鍵（鍵ID ' + esc(kid) + '）は、公開中の問題データと合っています。</span><button type="button" class="btn primary" data-act="set-key">鍵を登録する</button>';
 }
 
 /* ---------- data ---------- */
@@ -284,14 +288,15 @@ async function loadAll(){
   ST.err = '';
   const db = FB.db;
   try {
-    const [info, info2, cfg, codes, mem] = await Promise.all([
+    const [info, info2, info3, cfg, codes, mem] = await Promise.all([
       fetch('data/content.json', {cache:'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null),
       fetch('ketsueki/data/content.json', {cache:'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null),
+      fetch('d2/content.json', {cache:'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null),
       fx.getDoc(fx.doc(db, 'config', 'content')),
       fx.getDocs(fx.collection(db, 'classCodes')),
       fx.getDocs(fx.collection(db, 'members'))
     ]);
-    ST.info = info; ST.info2 = info2;
+    ST.info = info; ST.info2 = info2; ST.info3 = info3;
     ST.keys = (cfg.exists() && cfg.data().keys) || {};
     ST.codes = codes.docs.map(d => Object.assign({id:d.id}, d.data(), {at:tsd(d.data().at)})).sort((a, b) => (b.at || 0) - (a.at || 0));
     ST.members = mem.docs.map(d => Object.assign({uid:d.id}, d.data()));
