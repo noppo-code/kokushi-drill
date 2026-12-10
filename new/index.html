@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>国試ドリル（ためし）</title>
+<title>国試ドリル</title>
 <meta name="theme-color" content="#1f3f7a">
 <meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1010,7 +1010,7 @@ function vSolve(){
   var left = ids.filter(function(id){ return status(id) === 'new'; }).length;
   var ap = allPick(), ng = pool(ap, 'ng').length, bm = pool(ap, 'bm').length, due = R.set.nolater ? 0 : pool(ap, 'due').length;
   var h = '<header class="hero"><svg class="marks" viewBox="0 0 112 64" aria-hidden="true"><circle cx="30" cy="32" r="22"/><path d="M66 12l40 40M106 12L66 52"/></svg>' +
-    '<p class="eyebrow">臨床工学技士　国家試験・ME2種・模擬試験</p><h1>国試ドリル</h1></header><p class="previewnote">先生の確認用（ためし）のページです</p>' + examSeg() + cloudHTML();
+    '<p class="eyebrow">臨床工学技士　国家試験・ME2種・模擬試験</p><h1>国試ドリル</h1></header>' + examSeg() + cloudHTML();
   if (SES && !SES.fin){
     var n = SES.mode === 'ox' ? SES.items.length : SES.ids.length;
     h += '<section class="panel resume"><h2 class="sh">前回の続き</h2><p><b>' + esc(SES.title) + '</b>　' + Math.min(SES.i + 1, n) + ' / ' + n + '問目</p><div class="navrow"><button type="button" class="btn" data-act="drop">この続きを捨てる</button><a class="btn primary" href="#run">続きから解く</a></div></section>';
