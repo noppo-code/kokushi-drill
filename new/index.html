@@ -404,6 +404,8 @@ details.alt summary{cursor:pointer;color:var(--accent);font-weight:700}
 .srcnote,.labs{font-size:.8rem;color:var(--muted);margin:0}
 .labs{border-top:1px solid var(--line);padding-top:10px;margin-top:6px}
 .previewnote{background:var(--due-soft);color:var(--due);border-radius:8px;padding:6px 12px;font-size:.84rem;font-weight:700;margin:0;text-align:center}
+.xseg button span{display:block}
+.xhint{font-size:.8rem;color:var(--muted);margin:-8px 2px 0}
 </style>
 </head>
 <body>
@@ -431,7 +433,7 @@ var KINDS = [['auto','おまかせ'],['all','すべて'],['new','まだ解いて
 /* The all-fields version: three exams that are never mixed (国家試験 / ME2種 / 模擬試験), 16 fields.
    A light catalog lists every question; the text of the questions is in one file per exam and field, read when needed. */
 var XS = ['K','ME','MK'], XN = {K:'国家試験', ME:'ME2種', MK:'模擬試験'};
-var X = 'K', CAT = null, ALL = {}, CKEY = null, INFO = null, LOADED = {}, LOADING = {}, SUMS = {}, FIGC = {}, RTOK = 0, FOPEN = false;
+var XSEL = ['K'], XNS = {K:'国試', ME:'ME2種', MK:'模試'}, CHI = {}, CAT = null, ALL = {}, CKEY = null, INFO = null, LOADED = {}, LOADING = {}, SUMS = {}, FIGC = {}, RTOK = 0, FOPEN = false;
 var NS = [10,20,30,0];
 var AGAIN = [['none','出し直さない'],['end','最後にもう一度'],['until','正解するまで']];
 var RPS = [['l10','過去10回'],['l5','過去5回'],['l3','過去3回'],['all','すべての回'],['custom','自分で選ぶ']];
@@ -439,7 +441,10 @@ var BASE = window.KOKUSHI_BASE || '';     // '' = the site's top folder, '../' =
 var DEVK = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? (/[?&]dev=([\w-]{20,})/.exec(location.search) || [])[1] : null;   // local test only
 function baseId(k){ k = String(k); var i = k.indexOf('#'); return i < 0 ? k : k.slice(0, i); }   // 'id#2' = the same question asked again in a session
 function Q(k){ return ALL[baseId(k)]; }
-function secPerQ(){ return X === 'ME' ? 120 : SEC_PER_Q; }
+function secOf(id){ return Q(id).x === 'ME' ? 120 : SEC_PER_Q; }      // 国試：90問150分、ME2種：60問120分
+function xOn(x){ return XSEL.indexOf(x) >= 0; }
+function xName(){ return XSEL.length > 1 && XSEL.length === XS.length ? 'すべての試験' : XSEL.map(function(x){ return XN[x]; }).join('＋'); }
+function unsureLabel(on, run){ return on ? (run ? '✓ あとでもう一度出します（この回の最後と、明日の復習）' : '✓ 復習に回しました（明日もう一度出ます）') : (run ? '自信がない（あとでもう一度出す）' : '自信がなかった（復習に回す）'); }
 function plainOf(h){ return String(h).replace(/<math[^>]*alttext="([^"]*)"[^>]*>[\s\S]*?<\/math>/g, ' $1 ').replace(/<[^>]+>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim(); }
 function figTag(f, w){ return '<img data-f="' + esc(f) + '"' + (w ? ' data-w="' + (+w) + '"' : '') + ' alt="問題の図">'; }
 function optHTML(q, k){ for (var i = 0; i < q.opts.length; i++) if (q.opts[i].k === k) return q.opts[i].h || nl(q.opts[i].x); return null; }
@@ -647,9 +652,9 @@ function validSes(s){
 function cleanMock(m){ return m && typeof m === 'object' ? {d:+m.d || 0, n:+m.n || 0, ok:+m.ok || 0, sec:+m.sec || 0, t:+m.t || 0} : null; }
 function cleanSet(st){
   if (!st || typeof st !== 'object') return null;
-  var o = {fs:(st.fs === 1 || st.fs === 2) ? st.fs : 0, pick:st.pick || null, adv:false, x:XS.indexOf(st.x) >= 0 ? st.x : 'K', px:{}, nolater:!!st.nolater, more:!!st.more, kimp:+st.kimp || 0};
-  XS.forEach(function(x){ var p = st.px && st.px[x]; if (p && typeof p === 'object' && isArr(p.chs)) o.px[x] = p; });   // getPick checks the values again
-  return o;
+  var xs = isArr(st.xs) ? st.xs.filter(function(x){ return XS.indexOf(x) >= 0; }) : (XS.indexOf(st.x) >= 0 ? [st.x] : []);
+  var old = st.px && st.px[st.x || 'K'], pk = st.pk && typeof st.pk === 'object' && isArr(st.pk.chs) ? st.pk : (old && typeof old === 'object' && isArr(old.chs) ? old : null);   // getPick checks the values again
+  return {fs:(st.fs === 1 || st.fs === 2) ? st.fs : 0, pick:st.pick || null, adv:false, xs:xs.length ? xs : ['K'], pk:pk, nolater:!!st.nolater, more:!!st.more, kimp:+st.kimp || 0};
 }
 function mergeRemote(d){   // the cloud record and this device's copy, put together
   var k, a, b;
@@ -680,7 +685,7 @@ function cloudStart(){
     var d = snap.exists() ? JSON.parse(JSON.stringify(snap.data() || {})) : null;
     CL.live = true;
     mergeRemote(d);
-    if (XS.indexOf(R.set.x) >= 0 && R.set.x !== X && route().v !== 'run') setExam(R.set.x);
+    if (isArr(R.set.xs) && R.set.xs.length && R.set.xs.join() !== XSEL.join() && route().v !== 'run') setExams(R.set.xs);
     setCloud(navigator.onLine === false ? 'offline' : 'ok');
     applyFs(); saveLocal();
     var r = route().v; if (r === 'log' || r === 'solve') render();
@@ -715,14 +720,17 @@ function streak(){ var d = today(), n = 0; if (!R.days[d]) d--; while (R.days[d]
 function allIds(){ return D.qs.map(function(q){ return q.id; }); }
 
 /* ---------- picking questions ---------- */
-function defaultPick(){ return {chs:D.ch.map(function(c){ return c.id; }), all:true, kind:'auto', rp:'l10', rs:[], order:'seq', n:20, mode:'drill', again:'end'}; }
+function defaultPick(){ return {chs:D.ch.map(function(c){ return c.id; }), all:true, kind:'auto', rp:'l10', rsx:{}, order:'seq', n:20, mode:'drill', again:'end'}; }
 function allPick(){ var p = defaultPick(); p.rp = 'all'; p.kind = 'all'; return p; }
-function getPick(){
-  var px = R.set.px || (R.set.px = {}), p = px[X];
-  if (!p || typeof p !== 'object' || !isArr(p.chs)) p = px[X] = defaultPick();
+function getPick(){     // one setting for every choice of exams (the themes are common to the three exams)
+  var p = R.set.pk;
+  if (!p || typeof p !== 'object' || !isArr(p.chs)){
+    var o = R.set.px && R.set.px[XSEL[0]];
+    p = R.set.pk = (o && typeof o === 'object' && isArr(o.chs)) ? o : defaultPick();
+  }
   if (p.all) p.chs = D.ch.map(function(c){ return c.id; });
-  else p.chs = p.chs.filter(function(c){ return typeof c === 'string' && D.chQ[c]; });
-  p.rs = isArr(p.rs) ? p.rs.filter(function(r){ return D.rounds.indexOf(r) >= 0; }) : [];
+  else p.chs = p.chs.filter(function(c){ return typeof c === 'string' && D.chBy[c]; });
+  if (!p.rsx || typeof p.rsx !== 'object' || isArr(p.rsx)) p.rsx = {};
   if (!RPS.some(function(a){ return a[0] === p.rp; })) p.rp = 'l10';
   if (NS.indexOf(p.n) < 0) p.n = 20;
   if (!AGAIN.some(function(a){ return a[0] === p.again; })) p.again = 'end';
@@ -731,33 +739,41 @@ function getPick(){
   if (['drill','ox','mock'].indexOf(p.mode) < 0) p.mode = 'drill';
   return p;
 }
-function pickRounds(p){
-  if (p.rp === 'custom') return p.rs || [];
-  if (p.rp === 'all') return D.rounds.slice();
-  return D.rounds.slice(-(p.rp === 'l3' ? 3 : p.rp === 'l5' ? 5 : 10));
+function effChs(p){ return p.chs.filter(function(c){ return D.chQ[c]; }); }        // the chosen themes that have questions in the chosen exams
+function pickRounds(p){     // the chosen rounds of each chosen exam: {K:[30,…], ME:[35,…]}
+  var o = {};
+  XSEL.forEach(function(x){
+    var a = D.rx[x] || [];
+    if (p.rp === 'custom') o[x] = (isArr(p.rsx[x]) ? p.rsx[x] : []).filter(function(r){ return a.indexOf(r) >= 0; });
+    else o[x] = p.rp === 'all' ? a.slice() : a.slice(-(p.rp === 'l3' ? 3 : p.rp === 'l5' ? 5 : 10));
+  });
+  return o;
 }
-function yearOf(r){ return X === 'ME' ? 1978 + r : 1987 + r; }            // 国試 第36回 = 2023年3月、ME2種 第44回 = 2022年
-function rCell(r){                                                        // the two lines of a round's button
-  if (X !== 'MK') return [r, yearOf(r)];
+function yearOf(x, r){ return x === 'ME' ? 1978 + r : 1987 + r; }            // 国試 第36回 = 2023年3月、ME2種 第44回 = 2022年
+function rCell(x, r){                                                     // the two lines of a round's button
+  if (x !== 'MK') return [r, yearOf(x, r)];
   var n = CAT.rn[r] || ['', ''], m = /(\d{4})年度 第(\d)回/.exec(n[0]);
   return [m ? m[1].slice(2) + '-' + m[2] : r, n[1].indexOf('メジカル') >= 0 ? 'MV模試' : '全国統一'];
 }
-function rName(r){ if (X !== 'MK') return '第' + r + '回（' + yearOf(r) + '年）'; var n = CAT.rn[r] || ['', '']; return n[1] + ' ' + n[0]; }
-function roundsShort(rs){                                  // for a session title; '' when every round is chosen
-  if (!rs.length || rs.length === D.rounds.length) return '';
-  var a = rs.slice().sort(function(x, y){ return x - y; }), lo = a[0], hi = a[a.length - 1];
-  if (X === 'MK') return a.length === 1 ? (CAT.rn[lo] || [''])[0] : a.length + '回分';
+function rName(x, r){ if (x !== 'MK') return '第' + r + '回（' + yearOf(x, r) + '年）'; var n = CAT.rn[r] || ['', '']; return n[1] + ' ' + n[0]; }
+function roundsShort(p){                               // for a session title; '' when every round is chosen
+  if (p.rp === 'all') return '';
+  if (XSEL.length > 1) return p.rp === 'custom' ? '回を指定' : RPS.filter(function(a){ return a[0] === p.rp; })[0][1];
+  var x = XSEL[0], a = pickRounds(p)[x].slice().sort(function(u, v){ return u - v; }), lo = a[0], hi = a[a.length - 1];
+  if (!a.length || a.length === (D.rx[x] || []).length) return '';
+  if (x === 'MK') return a.length === 1 ? (CAT.rn[lo] || [''])[0] : a.length + '回分';
   if (a.length === 1) return '第' + lo + '回';
   if (hi - lo + 1 === a.length) return '第' + lo + '〜' + hi + '回';
   return a.length <= 3 ? '第' + a.join('・') + '回' : a.length + '回分';
 }
-function roundsLabel(rs){
-  if (!rs.length) return '回が1つも選ばれていません。';
-  var a = rs.slice().sort(function(x, y){ return x - y; }), contig = a[a.length - 1] - a[0] + 1 === a.length;
-  if (X === 'MK') return a.length + '回分の模擬試験（' + (CAT.rn[a[0]] || [''])[0].replace(/ 第\d回/, '') + '〜' + (CAT.rn[a[a.length - 1]] || [''])[0].replace(/ 第\d回/, '') + '）';
-  if (a.length === 1) return '第' + a[0] + '回（' + yearOf(a[0]) + '年）';
-  return '第' + (contig ? a[0] + '〜' + a[a.length - 1] : a.join('・')) + '回（' + a.length + '回分' + (contig ? '・' + yearOf(a[0]) + '〜' + yearOf(a[a.length - 1]) + '年' : '') + '）';
+function roundsText(x, rs){                            // the chosen rounds of one exam, in words
+  if (!rs.length) return '回が選ばれていません';
+  var a = rs.slice().sort(function(u, v){ return u - v; }), contig = a[a.length - 1] - a[0] + 1 === a.length;
+  if (x === 'MK') return a.length + '回分（' + (CAT.rn[a[0]] || [''])[0].replace(/ 第\d回/, '') + '〜' + (CAT.rn[a[a.length - 1]] || [''])[0].replace(/ 第\d回/, '') + '）';
+  if (a.length === 1) return '第' + a[0] + '回（' + yearOf(x, a[0]) + '年）';
+  return '第' + (contig ? a[0] + '〜' + a[a.length - 1] : a.join('・')) + '回（' + a.length + '回分' + (contig ? '・' + yearOf(x, a[0]) + '〜' + yearOf(x, a[a.length - 1]) + '年' : '') + '）';
 }
+function roundsLabel(m){ return XSEL.map(function(x){ return (XSEL.length > 1 ? XNS[x] + '：' : '') + roundsText(x, m[x] || []); }).join('　／　'); }
 function matchKind(id, kind){
   if (kind === 'new') return status(id) === 'new';
   if (kind === 'ng') return status(id) === 'ng';
@@ -767,9 +783,10 @@ function matchKind(id, kind){
   return true;                                             // 'all' and 'auto'
 }
 function pool(p, kind){
-  var set = {}, rs = {}; p.chs.forEach(function(c){ set[c] = 1; }); pickRounds(p).forEach(function(r){ rs[r] = 1; });
+  var set = {}, m = pickRounds(p), ok = {}; p.chs.forEach(function(c){ set[c] = 1; });
+  XSEL.forEach(function(x){ ok[x] = {}; m[x].forEach(function(r){ ok[x][r] = 1; }); });
   kind = kind || p.kind;
-  return D.qs.filter(function(q){ return (set[q.c] || (q.cs && q.cs.some(function(c){ return set[c]; }))) && rs[q.r] && matchKind(q.id, kind); }).map(function(q){ return q.id; });
+  return D.qs.filter(function(q){ return (set[q.c] || (q.cs && q.cs.some(function(c){ return set[c]; }))) && ok[q.x][q.r] && matchKind(q.id, kind); }).map(function(q){ return q.id; });
 }
 /* おまかせ: questions not solved yet come first, then the ones last answered wrong, then the rest */
 function arrange(ids, p){
@@ -786,8 +803,8 @@ function order(ids, how){
 }
 function startSession(mode, ids, title, again){
   if (!ids.length){ toast('条件に合う問題がありません'); return; }
-  SES = {x:X, mode:mode, title:title, ids:ids, i:0, ans:{}, res:{}, sc:{}, t0:Date.now(), fin:false, rv:null, again:mode === 'drill' ? (again || 'none') : 'none'};
-  if (mode === 'mock'){ SES.left = SES.total = ids.length * secPerQ(); SES.flag = {}; }
+  SES = {xs:XSEL.slice(), mode:mode, title:title, ids:ids, i:0, ans:{}, res:{}, sc:{}, t0:Date.now(), fin:false, rv:null, again:mode === 'drill' ? (again || 'none') : 'none'};
+  if (mode === 'mock'){ SES.left = SES.total = ids.reduce(function(a, id){ return a + secOf(id); }, 0); SES.flag = {}; }
   save(); go('run', true);
 }
 function startOx(ids, how, n, title){
@@ -801,7 +818,7 @@ function startOx(ids, how, n, title){
     if (how === 'rand') items = shuffle(items);
     if (n) items = items.slice(0, n);
     if (!items.length){ toast('条件に合う問題がありません'); return; }
-    SES = {x:X, mode:'ox', title:title, items:items, ids:[], i:0, oxa:{}, t0:Date.now(), fin:false, rv:null};
+    SES = {xs:XSEL.slice(), mode:'ox', title:title, items:items, ids:[], i:0, oxa:{}, t0:Date.now(), fin:false, rv:null};
     save(); go('run', true);
   };
   var w = need(filesOf(ids));
@@ -847,24 +864,30 @@ function hydrate(root){
     figURL(im.getAttribute('data-f')).then(function(u){ im.src = u; }, function(){ im.alt = '（図を読み込めませんでした。通信の状態を確かめてください）'; im.className = 'figerr'; });
   });
 }
-function setExam(x){
-  X = x; D.chQ = {};
-  var rs = {}, fs = {};
-  D.qs = CAT.q[x].map(function(e){ return ALL[e[0]]; });
-  D.qs.forEach(function(q){
+function setExams(list){     // the chosen exams (one or more): their questions, themes and rounds
+  XSEL = XS.filter(function(x){ return list.indexOf(x) >= 0; }); if (!XSEL.length) XSEL = ['K'];
+  D.chQ = {}; D.rx = {}; D.rounds = [];
+  var fs = {}, qs = [], xi = {K:0, ME:1, MK:2};
+  XSEL.forEach(function(x){
+    var rs = {}; CAT.q[x].forEach(function(e){ var q = ALL[e[0]]; qs.push(q); rs[q.r] = 1; });
+    D.rx[x] = Object.keys(rs).map(Number).sort(function(a, b){ return a - b; });
+  });
+  if (XSEL.length > 1) qs.sort(function(a, b){ return CHI[a.c] - CHI[b.c] || xi[a.x] - xi[b.x] || a.r - b.r || (a.s === b.s ? a.no - b.no : (a.s === 'AM' ? -1 : 1)); });   // by theme, then 国試 → ME2種 → 模試
+  D.qs = qs;
+  qs.forEach(function(q){
     (D.chQ[q.c] || (D.chQ[q.c] = [])).push(q.id);
     if (q.cs) q.cs.forEach(function(c){ (D.chQ[c] || (D.chQ[c] = [])).push(q.id); });
-    rs[q.r] = 1; fs[q.f] = 1;
+    fs[q.f] = 1;
   });
-  D.ch = CAT.ch.filter(function(c){ c.n = c.nx[x] || 0; return !!D.chQ[c.id]; });
+  D.ch = CAT.ch.filter(function(c){ c.n = XSEL.reduce(function(a, x){ return a + (c.nx[x] || 0); }, 0); return !!D.chQ[c.id]; });
   D.ch.forEach(function(c){ fs[c.f] = 1; });
-  D.rounds = Object.keys(rs).map(Number).sort(function(a, b){ return a - b; });
   FO = FALL.filter(function(f){ return fs[f]; });
   QV = null; findResults.ids = null;
 }
-function examSeg(){
-  return '<div class="xseg" role="group" aria-label="試験の切りかえ">' + XS.map(function(x){
-    return '<button type="button" data-act="exam" data-x="' + x + '" aria-pressed="' + (x === X) + '"' + (x === X ? ' class="on"' : '') + '>' + XN[x] + '<small class="num">' + CAT.q[x].length.toLocaleString() + '問</small></button>'; }).join('') + '</div>';
+function examSeg(hint){     // the three exams are switches: one, two or all three can be on
+  return '<div class="xseg" role="group" aria-label="出す試験（いくつでも選べます）">' + XS.map(function(x){ var on = xOn(x);
+    return '<button type="button" data-act="exam" data-x="' + x + '" aria-pressed="' + on + '"' + (on ? ' class="on"' : '') + '><span>' + (on ? '✓ ' : '') + XN[x] + '</span><small class="num">' + CAT.q[x].length.toLocaleString() + '問</small></button>'; }).join('') + '</div>' +
+    (hint ? '<p class="xhint">出す試験は、いくつでも選べます（押すたびに入・切）。</p>' : '');
 }
 function optText(q, k){ for (var i = 0; i < q.opts.length; i++) if (q.opts[i].k === k) return q.opts[i].x; return null; }
 
@@ -947,7 +970,7 @@ function explHTML(q, st){
 }
 function afterHTML(q, nextLabel, nextAct){
   var un = hasFlag(q.id, 2);
-  return '<div class="after"><button type="button" class="toggle" data-act="unsure" data-id="' + q.id + '" aria-pressed="' + un + '">' + (un ? '✓ 復習に回しました（明日もう一度出ます）' : '自信がなかった（復習に回す）') + '</button>' +
+  return '<div class="after"><button type="button" class="toggle" data-act="unsure" data-id="' + q.id + '" aria-pressed="' + un + '">' + unsureLabel(un, route().v === 'run' && !!SES && !SES.fin && SES.mode === 'drill') + '</button>' +
     '<div class="navrow"><a class="btn" href="#sum-' + q.c + '">このテーマの要点</a>' + (nextAct ? '<button type="button" class="btn primary" data-act="' + nextAct + '">' + nextLabel + '</button>' : '') + '</div></div>';
 }
 
@@ -955,12 +978,13 @@ function afterHTML(q, nextLabel, nextAct){
 var MODE_N = {drill:'1問ずつ答え合わせ', ox:'○× 一問一答', mock:'本番形式（まとめて採点）'};
 var ORDER_N = {seq:'テーマの順', rand:'ランダム', 'new':'新しい回から'};
 function condHTML(p){   // the chosen conditions in words
-  var rs = pickRounds(p), fs = {}, nf = 0, one = '';
-  p.chs.forEach(function(c){ var f = c.slice(0, 2); if (!fs[f]){ fs[f] = 1; nf++; one = f; } });
+  var m = pickRounds(p), chs = effChs(p), fs = {}, nf = 0, one = '', none = XSEL.every(function(x){ return !m[x].length; });
+  chs.forEach(function(c){ var f = c.slice(0, 2); if (!fs[f]){ fs[f] = 1; nf++; one = f; } });
   var rp = RPS.filter(function(a){ return a[0] === p.rp; })[0], ag = AGAIN.filter(function(a){ return a[0] === p.again; })[0], kind = KINDS.filter(function(k){ return k[0] === p.kind; })[0];
+  var rt = none ? '選んでいません' : p.rp === 'all' ? rp[1] : p.rp === 'custom' ? roundsLabel(m) : rp[1] + (XSEL.length > 1 ? '（試験ごとに）' : '：' + roundsLabel(m));
   var rows = [
-    ['分野', p.chs.length === D.ch.length ? 'すべての分野' : (!p.chs.length ? '選んでいません' : (nf === 1 ? FN[one] : nf + '分野') + '（' + p.chs.length + 'テーマ）')],
-    ['回', !rs.length ? '選んでいません' : (p.rp === 'custom' ? roundsLabel(rs) : rp[1] + (p.rp === 'all' ? '' : '：' + roundsLabel(rs)))],
+    ['分野', chs.length === D.ch.length ? 'すべての分野' : (!chs.length ? '選んでいません' : (nf === 1 ? FN[one] : nf + '分野') + '（' + chs.length + 'テーマ）')],
+    ['回', rt],
     ['問題数', p.n ? p.n + '問ずつ' : '全部'],
     ['まちがえた問題', p.mode === 'drill' ? ag[1] : '—']
   ];
@@ -972,8 +996,8 @@ function condHTML(p){   // the chosen conditions in words
 function segHTML(name, list, cur){ return list.map(function(o){ return '<label><input type="radio" name="' + name + '" id="' + name + '-' + o[0] + '" value="' + o[0] + '"' + (String(cur) === String(o[0]) ? ' checked' : '') + '><span>' + o[1] + (o[2] != null ? '<small class="num"' + (o[3] ? ' data-kc="' + o[3] + '"' : '') + '>' + o[2] + '</small>' : '') + '</span></label>'; }).join(''); }
 /* The settings: four things to decide (fields, rounds, how many, wrong answers). The rest is folded under くわしい設定. */
 function settingsHTML(p){
-  var set = {}, rset = {}; p.chs.forEach(function(c){ set[c] = 1; }); pickRounds(p).forEach(function(r){ rset[r] = 1; });
-  var allF = p.chs.length === D.ch.length && !FOPEN;
+  var set = {}, m = pickRounds(p); p.chs.forEach(function(c){ set[c] = 1; });
+  var allF = effChs(p).length === D.ch.length && !FOPEN;
   var h = '<section class="panel"><h2 class="sh">① 分野</h2><div class="seg">' + segHTML('fsel', [['all','すべての分野'],['pick','分野を選ぶ']], allF ? 'all' : 'pick') + '</div>';
   if (!allF){
     var g0 = '';
@@ -986,18 +1010,21 @@ function settingsHTML(p){
       }).join('') + '</div><p class="lede">分野の名前を押すと、テーマごとに選べます。</p>';
   }
   h += '</section><section class="panel"><h2 class="sh">② 回</h2><div class="seg">' + segHTML('rp', RPS, p.rp) + '</div>';
-  if (p.rp === 'custom') h += '<div class="rgrid">' + D.rounds.map(function(r){ var c = rCell(r); return '<label class="rc"><input type="checkbox" id="pr-' + r + '" data-pr="' + r + '"' + (rset[r] ? ' checked' : '') + ' aria-label="' + esc(rName(r)) + '"><span><b class="num">' + c[0] + '</b><small class="num">' + c[1] + '</small></span></label>'; }).join('') + '</div>';
-  h += '<p id="rsum"><b>' + esc(roundsLabel(pickRounds(p))) + '</b></p></section>';
+  if (p.rp === 'custom') XSEL.forEach(function(x){
+    var on = {}; m[x].forEach(function(r){ on[r] = 1; });
+    h += (XSEL.length > 1 ? '<p class="gh">' + XN[x] + '</p>' : '') + '<div class="rgrid">' + D.rx[x].map(function(r){ var c = rCell(x, r); return '<label class="rc"><input type="checkbox" data-pr="' + x + ':' + r + '"' + (on[r] ? ' checked' : '') + ' aria-label="' + esc(rName(x, r)) + '"><span><b class="num">' + c[0] + '</b><small class="num">' + c[1] + '</small></span></label>'; }).join('') + '</div>';
+  });
+  h += '<p id="rsum"><b>' + esc(roundsLabel(m)) + '</b></p></section>';
   h += '<section class="panel"><h2 class="sh">③ 問題数（1回に解く数）</h2><div class="seg">' + segHTML('num', NS.map(function(n){ return [n, n ? n + '問' : '全部']; }), p.n) + '</div></section>';
   h += '<section class="panel"><h2 class="sh">④ まちがえた問題</h2><div class="seg">' + segHTML('again', AGAIN, p.again) + '</div>' +
-    '<p class="lede">「最後にもう一度」は、まちがえた問題を、その回の最後にもう一度だけ出します。「正解するまで」は、正解するまでくり返し出します。記録に入るのは、最初の答えだけです。</p></section>';
+    '<p class="lede">「最後にもう一度」は、まちがえた問題を、その回の最後にもう一度だけ出します。「正解するまで」は、正解するまでくり返し出します。記録に入るのは、最初の答えだけです。正解でも自信がないときは、答え合わせのあとの「自信がない」ボタンで、もう一度出せます。</p></section>';
   var all = Object.assign({}, p, {kind:'all'});
   h += '<details class="panel more"' + (R.set.more ? ' open' : '') + ' id="more"><summary>くわしい設定（出す問題・順番・解き方）</summary>' +
     '<h2 class="sh">出す問題</h2><div class="seg" id="kinds">' + segHTML('kind', KINDS.map(function(k){ return k[0] === 'auto' ? [k[0], k[1]] : [k[0], k[1], pool(all, k[0]).length, k[0]]; }), p.kind) + '</div><p class="lede">「おまかせ」は、まだ解いていない問題を先に出します。全部解いたら、まちがえた問題から出します。</p>' +
     '<h2 class="sh">順番</h2><div class="seg">' + segHTML('order', [['seq','テーマの順'],['new','新しい回から'],['rand','ランダム']], p.order) + '</div>' +
     '<h2 class="sh">解き方</h2><div class="modes">' + [
         ['drill','1問ずつ答え合わせ','答えるとすぐ、正解と解説が出ます。'],
-        ['mock','本番形式（まとめて採点）','時間を計って解き、最後にまとめて採点します（1問 ' + secPerQ() + ' 秒、最大90問）。'],
+        ['mock','本番形式（まとめて採点）','時間を計って解き、最後にまとめて採点します（国試・模試は1問100秒、ME2種は1問120秒。最大90問）。'],
         ['ox','○× 一問一答','選択肢を1つずつ出します（医学系7分野の第16〜36回だけ）。']
       ].map(function(m){ return '<label><input type="radio" name="mode" id="m-' + m[0] + '" value="' + m[0] + '"' + (p.mode === m[0] ? ' checked' : '') + '><span><b>' + m[1] + '</b><small>' + m[2] + '</small></span></label>'; }).join('') + '</div>' +
     '<h2 class="sh">後日の復習</h2><div class="seg">' + segHTML('later', [['on','する'],['off','しない']], R.set.nolater ? 'off' : 'on') + '</div><p class="lede">「する」にすると、まちがえた問題は翌日に、正解した問題は 3日後・7日後・14日後…に「今日の復習」として出ます。</p></details>';
@@ -1010,12 +1037,12 @@ function vSolve(){
   var left = ids.filter(function(id){ return status(id) === 'new'; }).length;
   var ap = allPick(), ng = pool(ap, 'ng').length, bm = pool(ap, 'bm').length, due = R.set.nolater ? 0 : pool(ap, 'due').length;
   var h = '<header class="hero"><svg class="marks" viewBox="0 0 112 64" aria-hidden="true"><circle cx="30" cy="32" r="22"/><path d="M66 12l40 40M106 12L66 52"/></svg>' +
-    '<p class="eyebrow">臨床工学技士　国家試験・ME2種・模擬試験</p><h1>国試ドリル</h1></header>' + examSeg() + cloudHTML();
+    '<p class="eyebrow">臨床工学技士　国家試験・ME2種・模擬試験</p><h1>国試ドリル</h1></header>' + examSeg(true) + cloudHTML();
   if (SES && !SES.fin){
     var n = SES.mode === 'ox' ? SES.items.length : SES.ids.length;
     h += '<section class="panel resume"><h2 class="sh">前回の続き</h2><p><b>' + esc(SES.title) + '</b>　' + Math.min(SES.i + 1, n) + ' / ' + n + '問目</p><div class="navrow"><button type="button" class="btn" data-act="drop">この続きを捨てる</button><a class="btn primary" href="#run">続きから解く</a></div></section>';
   }
-  h += '<section class="panel"><h2 class="sh">' + XN[X] + 'を解く</h2><ul class="cond" id="cond">' + condHTML(p) + '</ul>' +
+  h += '<section class="panel"><h2 class="sh">' + esc(xName()) + 'を解く</h2><ul class="cond" id="cond">' + condHTML(p) + '</ul>' +
     '<p class="matchn">この範囲　<b class="num" data-total>' + ids.length + '</b> 問（まだ <b class="num" data-left>' + left + '</b> 問）</p>' +
     (open ? '' : '<button type="button" class="btn primary big" data-act="start">始める</button>') +
     '<button type="button" class="btn" data-act="adv-toggle" aria-expanded="' + open + '">' + (open ? '設定を閉じる' : '設定を変える') + '</button></section>';
@@ -1025,7 +1052,7 @@ function vSolve(){
   if (ng) rv.push(['q-ng', 'まちがえた問題', ng]);
   if (bm) rv.push(['q-bm', 'ブックマーク', bm]);
   if (rv.length && !open) h += '<section class="panel"><h2 class="sh">復習する</h2><div class="quick">' + rv.map(function(b){ return '<button type="button" class="btn" data-act="' + b[0] + '">' + b[1] + '<small>' + b[2] + '問</small></button>'; }).join('') + '</div></section>';
-  if (!open) h += '<section class="panel"><h2 class="sh">これまでの記録（' + XN[X] + '）</h2><div class="tally"><div><b class="num">' + t.done + '<small> / ' + t.n + '</small></b><span>解いた問題</span></div><div><b class="num">' + (t.tries ? pct(t.right, t.tries) + '<small>%</small>' : '–') + '</b><span>正答率</span></div><div><b class="num">' + streak() + '<small>日</small></b><span>連続学習</span></div></div>' +
+  if (!open) h += '<section class="panel"><h2 class="sh">これまでの記録（' + esc(xName()) + '）</h2><div class="tally"><div><b class="num">' + t.done + '<small> / ' + t.n + '</small></b><span>解いた問題</span></div><div><b class="num">' + (t.tries ? pct(t.right, t.tries) + '<small>%</small>' : '–') + '</b><span>正答率</span></div><div><b class="num">' + streak() + '<small>日</small></b><span>連続学習</span></div></div>' +
     '<div class="bar" role="img" aria-label="最後に正解 ' + t.ok + '問、最後に不正解 ' + t.ng + '問、未回答 ' + (t.n - t.done) + '問"><i class="b-ok" style="width:' + (t.ok / t.n * 100) + '%"></i><i class="b-ng" style="width:' + (t.ng / t.n * 100) + '%"></i></div>' +
     '<p class="legend"><span><i style="background:var(--ok)"></i>最後に正解 ' + t.ok + '</span><span><i style="background:var(--ng)"></i>最後に不正解 ' + t.ng + '</span><span><i style="background:var(--line)"></i>まだ ' + (t.n - t.done) + '</span></p></section>';
   return h;
@@ -1035,7 +1062,11 @@ function syncPick(){
   if (document.querySelector('input[data-pc]')){ p.chs = all('input[data-pc]:checked').map(function(e){ return e.getAttribute('data-pc'); }); p.all = p.chs.length === D.ch.length; }
   ['kind','mode','order','again'].forEach(function(nm){ var e = document.querySelector('input[name="' + nm + '"]:checked'); if (e) p[nm] = e.value; });
   var ne = document.querySelector('input[name="num"]:checked'); if (ne) p.n = +ne.value;
-  if (document.querySelector('input[data-pr]')) p.rs = all('input[data-pr]:checked').map(function(e){ return +e.getAttribute('data-pr'); });
+  if (document.querySelector('input[data-pr]')){
+    var rsx = {}; XSEL.forEach(function(x){ rsx[x] = []; });
+    all('input[data-pr]:checked').forEach(function(e){ var a = e.getAttribute('data-pr').split(':'); if (rsx[a[0]]) rsx[a[0]].push(+a[1]); });
+    XSEL.forEach(function(x){ p.rsx[x] = rsx[x]; });
+  }
   var le = document.querySelector('input[name="later"]:checked'); if (le) R.set.nolater = le.value === 'off';
   save();
   var rsum = document.getElementById('rsum'); if (rsum) rsum.innerHTML = '<b>' + esc(roundsLabel(pickRounds(p))) + '</b>';
@@ -1136,7 +1167,7 @@ function vSum(f){
 }
 function vField(f){
   var cs = D.ch.filter(function(c){ return c.f === f; }), part = null;
-  var h = '<a class="back" href="#sum">← 分野の一覧</a><div><p class="eyebrow tx' + f + '">' + esc(FG[f]) + '　' + XN[X] + '</p><h1 class="vt">' + esc(FN[f]) + '</h1><p class="lede">テーマを開くと、要点と問題一覧を見られます。</p></div><section class="panel fsec">';
+  var h = '<a class="back" href="#sum">← 分野の一覧</a><div><p class="eyebrow tx' + f + '">' + esc(FG[f]) + '　' + esc(xName()) + '</p><h1 class="vt">' + esc(FN[f]) + '</h1><p class="lede">テーマを開くと、要点と問題一覧を見られます。</p></div><section class="panel fsec">';
   cs.forEach(function(c){
     var b = chBar(c);
     if (c.part && c.part !== part){ part = c.part; h += '<h2 class="ph">' + esc(part) + '</h2>'; }
@@ -1172,11 +1203,11 @@ function vChap(id){
   var c = D.chBy[id]; if (!c) return vSum();
   var qs = (D.chQ[id] || []).map(function(i){ return Q(i); }), b = chBar(c), s = SUMS[id], stars = qs.filter(function(q){ return q.star; }), ox = qs.some(function(q){ return q.fl & 1; });
   if (CHTAB === 'star' && !stars.length) CHTAB = 'sum';
-  var h = '<a class="back" href="#sum-f' + c.f + '">← ' + esc(FN[c.f]) + '</a><div><p class="eyebrow tx' + c.f + '">' + (c.part ? esc(c.part) : c.id) + '</p><h1 class="vt">' + esc(c.name) + '</h1><p class="lede num">' + XN[X] + ' ' + qs.length + '問・解いた ' + b.t.done + '問' + (b.t.tries ? '・正答率 ' + pct(b.t.right, b.t.tries) + '%' : '') + '</p></div>';
+  var h = '<a class="back" href="#sum-f' + c.f + '">← ' + esc(FN[c.f]) + '</a><div><p class="eyebrow tx' + c.f + '">' + (c.part ? esc(c.part) : c.id) + '</p><h1 class="vt">' + esc(c.name) + '</h1><p class="lede num">' + XSEL.map(function(x){ return XNS[x] + ' ' + (c.nx[x] || 0) + '問'; }).join('・') + '　解いた ' + b.t.done + '問' + (b.t.tries ? '・正答率 ' + pct(b.t.right, b.t.tries) + '%' : '') + '</p></div>';
   if (qs.length) h += '<div class="quick"' + (ox ? ' style="grid-template-columns:3fr 2fr"' : ' style="grid-template-columns:1fr"') + '><button type="button" class="btn primary" data-act="ch-go" data-ch="' + id + '">このテーマを解く<small>' + qs.length + '問・1問ずつ答え合わせ</small></button>' + (ox ? '<button type="button" class="btn" data-act="ch-ox" data-ch="' + id + '">○×で解く<small>選択肢を1つずつ</small></button>' : '') + '</div>';
   h += '<div class="tabs" role="tablist">' + [['sum','要点']].concat(stars.length ? [['star','★ポイント']] : [], [['list','問題一覧']]).map(function(t){ return '<button type="button" role="tab" data-act="chtab" data-t="' + t[0] + '" aria-selected="' + (CHTAB === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>';
   if (CHTAB === 'star') h += '<div class="starlist">' + stars.map(function(q){ return '<a class="star" href="#q-' + q.id.toLowerCase() + '"><b>★ ' + shortId(q) + '</b>' + esc(q.star) + '</a>'; }).join('') + '</div>';
-  else if (CHTAB === 'list') h += '<section class="panel"><div class="rlist">' + (qs.length ? qs.map(qRow).join('') : '<p class="lede">' + XN[X] + 'には、このテーマの問題がありません。</p>') + '</div></section>';
+  else if (CHTAB === 'list') h += '<section class="panel"><div class="rlist">' + (qs.length ? qs.map(qRow).join('') : '<p class="lede">いま選んでいる試験には、このテーマの問題がありません。</p>') + '</div></section>';
   else h += '<div class="sum"><p class="eyebrow">これだけ覚えれば、このテーマの過去問が解ける</p>' + (s ? (s.sum ? sumHTML({sum:s.sum}) : '<div class="rich ex">' + s.html + '</div>') : '<p class="lede">このテーマの要点は、まだ準備中です。</p>') + (c.labs ? '<p class="labs">' + esc(c.labs) + '</p>' : '') + '</div>';
   return h;
 }
@@ -1184,6 +1215,7 @@ function vQ(id){
   var q = Q(id); if (!q) return '<p class="lede">この問題は見つかりませんでした。</p><a class="btn" href="#solve">最初の画面へ</a>';
   if (!QV || QV.id !== id) QV = {id:id, chosen:null, show:false, sc:{}};
   var list = D.chQ[q.c] || [id], i = list.indexOf(id), c = D.chBy[q.c];
+  if (i < 0){ list = [id]; i = 0; }          // a question of an exam that is not chosen now
   var h = '<a class="back" href="#sum-' + q.c + '">← ' + esc(c.name) + '</a>' + qCard(q, QV);
   if (QV.show) h += afterHTML(q, '', '');
   else h += '<button type="button" class="linkbtn" data-act="reveal">答えずに解説を見る</button>';
@@ -1204,7 +1236,7 @@ function snippet(text, w){
   return (a ? '…' : '') + esc(text.slice(a, i)) + '<mark>' + esc(text.slice(i, i + w.length)) + '</mark>' + esc(text.slice(i + w.length, b)) + (b < text.length ? '…' : '');
 }
 function findResults(){
-  var raw = FIND.trim(); if (!raw) return '<p class="lede">キーワードを入れると、' + XN[X] + 'の問題・解説・要点から探します。空白で区切ると、すべてを含むものだけに絞れます。問題番号（例：36午前21）でも探せます。</p>';
+  var raw = FIND.trim(); if (!raw) return '<p class="lede">キーワードを入れると、' + esc(xName()) + 'の問題・解説・要点から探します。空白で区切ると、すべてを含むものだけに絞れます。問題番号（例：36午前21）でも探せます。</p>';
   var ws = raw.toLowerCase().split(/[\s　]+/).filter(Boolean);
   var m = /^(\d{2})\s*(午前|午後|am|pm)\s*(\d{1,3})$/i.exec(raw.replace(/[回問題第\-ー]/g, ''));
   var h = '';
@@ -1263,8 +1295,6 @@ function route(){
 function go(name, fresh){ if (location.hash === '#' + name){ render(fresh); } else location.hash = name; }
 function render(top){
   var r = route(), h, tab = r.v;
-  if (r.v === 'run' && SES && XS.indexOf(SES.x) >= 0 && SES.x !== X) setExam(SES.x);          // an unfinished session belongs to its exam
-  if (r.v === 'q' && Q(r.id) && Q(r.id).x !== X) setExam(Q(r.id).x);
   if (r.v === 'run') tab = 'solve'; else if (r.v === 'chap' || r.v === 'q') tab = 'sum';
   [].forEach.call(document.querySelectorAll('.tabbar a'), function(a){ if (a.getAttribute('data-tab') === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   clearInterval(TICK); TICK = null;
@@ -1306,12 +1336,17 @@ function quick(kind, n, title, mode){
   var ids = pool(allPick(), kind);
   if (kind === 'new' && !ids.length) ids = pool(allPick(), 'all');
   ids = shuffle(ids); if (n) ids = ids.slice(0, n);
-  startSession(mode || 'drill', ids, XN[X] + '・' + title, getPick().again);
+  startSession(mode || 'drill', ids, xName() + '・' + title, getPick().again);
 }
 
 var ACT = {
   'q-due': function(){ quick('due', 30, '今日の復習'); },
-  'exam': function(el){ var x = el.getAttribute('data-x'); if (x === X || XS.indexOf(x) < 0) return; setExam(x); R.set.x = x; FOPEN = false; save(); render(); },
+  'exam': function(el){
+    var x = el.getAttribute('data-x'); if (XS.indexOf(x) < 0) return;
+    var list = xOn(x) ? XSEL.filter(function(y){ return y !== x; }) : XSEL.concat([x]);
+    if (!list.length){ toast('試験は1つ以上選んでください'); return; }
+    setExams(list); R.set.xs = XSEL.slice(); FOPEN = false; save(); render();
+  },
   'reload': function(){ render(true); },
   'q-rand': function(){ quick('new', 20, 'おまかせ20問'); },
   'q-ng': function(){ quick('ng', 30, '間違えた問題'); },
@@ -1337,9 +1372,9 @@ var ACT = {
     confirmBox('ログアウトします。この端末に置いていた記録の写しも消えます（クラウドの記録は残ります）。', 'ログアウト').then(function(ok){ if (ok) logout(); });
   },
   'start': function(){
-    var p = getPick(), ids = pool(p), rsT = roundsShort(pickRounds(p)), fs = {}, nf = 0, one = '';
-    p.chs.forEach(function(c){ var f = c.slice(0, 2); if (!fs[f]){ fs[f] = 1; nf++; one = f; } });
-    var title = XN[X] + '・' + (p.chs.length === D.ch.length ? '全分野' : (nf === 1 ? FN[one] : nf + '分野')) + (rsT ? '・' + rsT : '');
+    var p = getPick(), ids = pool(p), rsT = roundsShort(p), chs = effChs(p), fs = {}, nf = 0, one = '';
+    chs.forEach(function(c){ var f = c.slice(0, 2); if (!fs[f]){ fs[f] = 1; nf++; one = f; } });
+    var title = xName() + '・' + (chs.length === D.ch.length ? '全分野' : (nf === 1 ? FN[one] : nf + '分野')) + (rsT ? '・' + rsT : '');
     R.set.adv = false; FOPEN = false;
     if (p.mode === 'ox'){ startOx(ids, p.order, p.n, '○× 一問一答・' + title); return; }
     ids = arrange(ids, p);
@@ -1372,7 +1407,17 @@ var ACT = {
     if (r.v !== 'q') save();
   },
   'bm': function(el){ var id = el.getAttribute('data-id'), on = !hasFlag(id, 1); setFlag(id, 1, on); el.className = 'bm' + (on ? ' on' : ''); el.textContent = on ? '★' : '☆'; el.setAttribute('aria-pressed', on); toast(on ? 'ブックマークしました' : 'ブックマークを外しました'); },
-  'unsure': function(el){ var id = el.getAttribute('data-id'), on = !hasFlag(id, 2); setFlag(id, 2, on); el.setAttribute('aria-pressed', on); el.textContent = on ? '✓ 復習に回しました（明日もう一度出ます）' : '自信がなかった（復習に回す）'; },
+  'unsure': function(el){
+    var id = el.getAttribute('data-id'), on = !hasFlag(id, 2), r = route();
+    setFlag(id, 2, on);
+    if (r.v === 'run' && SES && !SES.fin && SES.mode === 'drill'){        // asked once more at the end of this session, too
+      var later = SES.ids.slice(SES.i + 1).some(function(k){ return baseId(k) === id; });
+      if (on && !later){ var key = id + '#' + (SES.ids.filter(function(k){ return baseId(k) === id; }).length + 1); SES.ids.push(key); (SES.uq || (SES.uq = {}))[id] = key; }
+      else if (!on && SES.uq && SES.uq[id]){ var j = SES.ids.indexOf(SES.uq[id]); if (j > SES.i) SES.ids.splice(j, 1); delete SES.uq[id]; }
+      save(); render(); return;
+    }
+    el.setAttribute('aria-pressed', on); el.textContent = unsureLabel(on, false);
+  },
   'next': function(){ var n = SES.mode === 'ox' ? SES.items.length : SES.ids.length; if (SES.i >= n - 1){ SES.fin = true; SES.rv = null; } else SES.i++; save(); render(true); },
   'quit': function(){ save(); go('solve', true); toast('中断しました。「前回の続き」から再開できます'); },
   'ox': function(el){ var m = el.getAttribute('data-m'), it = SES.items[SES.i], q = Q(it[0]), ok = false; q.ex.forEach(function(x){ if (x.k === it[1]) ok = x.m === m; }); SES.oxa[SES.i] = m; R.ox[0]++; if (ok) R.ox[1]++; save(); render(); },
@@ -1386,7 +1431,7 @@ var ACT = {
   'rv-next': function(){ if (SES.rv < SES.ids.length - 1){ SES.rv++; render(true); } },
   'retry': function(){ var ids = SES.ids.filter(function(k){ return k.indexOf('#') < 0 && SES.res[k] === 0; }); startSession('drill', ids, '間違えた問題をもう一度', SES.again); },
   'again': function(){ ACT['q-ox'](); },
-  'ch-go': function(el){ var id = el.getAttribute('data-ch'); startSession('drill', D.chQ[id].slice(), XN[X] + '・' + D.chBy[id].name, getPick().again); },
+  'ch-go': function(el){ var id = el.getAttribute('data-ch'); startSession('drill', D.chQ[id].slice(), xName() + '・' + D.chBy[id].name, getPick().again); },
   'ch-ox': function(el){ var id = el.getAttribute('data-ch'); startOx(D.chQ[id].slice(), 'seq', 0, '○×・' + D.chBy[id].name); },
   'chtab': function(el){ CHTAB = el.getAttribute('data-t'); render(); },
   'find-go': function(){ startSession('drill', (findResults.ids || []).slice(), '検索：' + FIND.trim(), getPick().again); },
@@ -1418,7 +1463,7 @@ document.addEventListener('change', function(e){
   if (t.hasAttribute('data-pf')){ var f = t.getAttribute('data-pf'); D.ch.forEach(function(c){ if (c.f === f){ var b = document.getElementById('pc-' + c.id); if (b) b.checked = t.checked; } }); syncPick(); return; }
   if (t.name === 'fs'){ R.set.fs = +t.value; applyFs(); save(); return; }
   if (t.name === 'fsel'){ p = getPick(); if (t.value === 'all'){ p.all = true; p.chs = D.ch.map(function(c){ return c.id; }); FOPEN = false; } else FOPEN = true; save(); render(); return; }
-  if (t.name === 'rp'){ p = getPick(); p.rp = t.value; if (p.rp === 'custom' && !p.rs.length) p.rs = D.rounds.slice(-10); save(); render(); return; }
+  if (t.name === 'rp'){ p = getPick(); p.rp = t.value; if (p.rp === 'custom') XSEL.forEach(function(x){ if (!isArr(p.rsx[x]) || !p.rsx[x].length) p.rsx[x] = (D.rx[x] || []).slice(-10); }); save(); render(); return; }
   if (t.hasAttribute('data-pc') || t.hasAttribute('data-pr') || ['kind','mode','order','num','again','later'].indexOf(t.name) >= 0) syncPick();
 });
 document.addEventListener('toggle', function(e){ if (e.target && e.target.id === 'more'){ R.set.more = e.target.open; saveLocal(); } }, true);
@@ -1441,12 +1486,12 @@ var LEAVING = false;
 function boot(cat){
   CAT = cat;
   FALL = cat.fields.map(function(f){ FN[f.f] = f.name; FG[f.f] = f.g; return f.f; });
-  cat.ch.forEach(function(c){ c.nx = c.n; c.n = 0; D.chBy[c.id] = c; });
+  cat.ch.forEach(function(c, i){ c.nx = c.n; c.n = 0; D.chBy[c.id] = c; CHI[c.id] = i; });
   XS.forEach(function(x){ cat.q[x].forEach(function(e){ ALL[e[0]] = {id:e[0], x:x, r:e[1], s:e[2] ? 'PM' : 'AM', no:e[3], c:e[4], f:e[4].slice(0, 2), am:['one','any','none'][e[5]], fl:e[6], cs:e[7] || null}; }); });
   load(); applyFs();
   if (!R.set.px) R.set.px = {};
   R.set.adv = false;
-  setExam(XS.indexOf(R.set.x) >= 0 ? R.set.x : 'K');
+  setExams(isArr(R.set.xs) && R.set.xs.length ? R.set.xs : (XS.indexOf(R.set.x) >= 0 ? [R.set.x] : ['K']));
   if (SES && !validSes(SES)) SES = null;
   BOOTED = true;
   document.getElementById('tabbar').hidden = false;
@@ -1482,7 +1527,7 @@ function importKetsueki(){
     if (n){ toast('前の「血液浄化ドリル」の記録 ' + n + '問分を取りこみました'); var v = route().v; if (v === 'solve' || v === 'log') render(); }
   }, function(){});
 }
-if (DEVK) window.__T = {ketsuekiRecs:ketsuekiRecs, qCard:qCard, need:need, filesOf:filesOf, hay:hay, stemText:stemText, label:label, shortId:shortId, SUMS:SUMS, sumHTML:sumHTML, CATf:function(){ return CAT; }, R:function(){ return R; }, SES:function(){ return SES; }, mergeRemote:mergeRemote, cleanSet:cleanSet, summaryNow:summaryNow, bodyNow:bodyNow, cloudDiff:cloudDiff, sig:sig, CL:CL, pool:pool, getPick:getPick, D:D, ALL:ALL, setExam:setExam, render:render, validSes:validSes, save:save, load:load, status:status};
+if (DEVK) window.__T = {ketsuekiRecs:ketsuekiRecs, qCard:qCard, need:need, filesOf:filesOf, hay:hay, stemText:stemText, label:label, shortId:shortId, SUMS:SUMS, sumHTML:sumHTML, CATf:function(){ return CAT; }, R:function(){ return R; }, SES:function(){ return SES; }, mergeRemote:mergeRemote, cleanSet:cleanSet, summaryNow:summaryNow, bodyNow:bodyNow, cloudDiff:cloudDiff, sig:sig, CL:CL, pool:pool, getPick:getPick, D:D, ALL:ALL, setExams:setExams, XSELf:function(){ return XSEL; }, render:render, validSes:validSes, save:save, load:load, status:status};
 
 var FBMSG = {
   'auth/invalid-email': 'メールアドレスの形が正しくありません。',
