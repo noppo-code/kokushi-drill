@@ -406,6 +406,7 @@ details.alt summary{cursor:pointer;color:var(--accent);font-weight:700}
 .previewnote{background:var(--due-soft);color:var(--due);border-radius:8px;padding:6px 12px;font-size:.84rem;font-weight:700;margin:0;text-align:center}
 .xseg button span{display:block}
 .xhint{font-size:.8rem;color:var(--muted);margin:-8px 2px 0}
+.duenote{font-size:.86rem;color:var(--due);background:var(--due-soft);border-radius:8px;padding:6px 12px;margin:0}
 </style>
 </head>
 <body>
@@ -801,9 +802,9 @@ function order(ids, how){
   if (how === 'new') return ids.slice().sort(function(a, b){ var x = Q(a), y = Q(b); return y.r - x.r || (x.s === y.s ? x.no - y.no : (x.s === 'AM' ? -1 : 1)); });
   return ids;
 }
-function startSession(mode, ids, title, again){
+function startSession(mode, ids, title, again, due){
   if (!ids.length){ toast('条件に合う問題がありません'); return; }
-  SES = {xs:XSEL.slice(), mode:mode, title:title, ids:ids, i:0, ans:{}, res:{}, sc:{}, t0:Date.now(), fin:false, rv:null, again:mode === 'drill' ? (again || 'none') : 'none'};
+  SES = {xs:XSEL.slice(), mode:mode, title:title, ids:ids, i:0, ans:{}, res:{}, sc:{}, t0:Date.now(), fin:false, rv:null, again:mode === 'drill' ? (again || 'none') : 'none', due:due || null};
   if (mode === 'mock'){ SES.left = SES.total = ids.reduce(function(a, id){ return a + secOf(id); }, 0); SES.flag = {}; }
   save(); go('run', true);
 }
@@ -1027,14 +1028,14 @@ function settingsHTML(p){
         ['mock','本番形式（まとめて採点）','時間を計って解き、最後にまとめて採点します（国試・模試は1問100秒、ME2種は1問120秒。最大90問）。'],
         ['ox','○× 一問一答','選択肢を1つずつ出します（医学系7分野の第16〜36回だけ）。']
       ].map(function(m){ return '<label><input type="radio" name="mode" id="m-' + m[0] + '" value="' + m[0] + '"' + (p.mode === m[0] ? ' checked' : '') + '><span><b>' + m[1] + '</b><small>' + m[2] + '</small></span></label>'; }).join('') + '</div>' +
-    '<h2 class="sh">後日の復習</h2><div class="seg">' + segHTML('later', [['on','する'],['off','しない']], R.set.nolater ? 'off' : 'on') + '</div><p class="lede">「する」にすると、まちがえた問題は翌日に、正解した問題は 3日後・7日後・14日後…に「今日の復習」として出ます。</p></details>';
+    '<h2 class="sh">後日の復習</h2><div class="seg">' + segHTML('later', [['on','する'],['off','しない']], R.set.nolater ? 'off' : 'on') + '</div><p class="lede">「する」にすると、まちがえた問題は翌日に、正解した問題は 3日後 → 1週間後 → 2週間後 → 1か月後 → 2か月後 に、もう一度出ます（正解するたびに間があきます）。その日が来た問題は、「始める」を押すと先に出ます（1回の半分まで）。</p></details>';
   h += '<div class="startbar"><div><p>この範囲の問題　<b class="num" data-total>' + pool(p).length + '</b> 問</p><button type="button" class="btn primary" data-act="start">始める</button></div></div>';
   return h;
 }
 /* The first screen: start at once with a button, or choose the range and start. */
 function vSolve(){
   var p = getPick(), t = totals(allIds()), open = !!R.set.adv, ids = pool(p);
-  var left = ids.filter(function(id){ return status(id) === 'new'; }).length;
+  var left = ids.filter(function(id){ return status(id) === 'new'; }).length, dueIn = R.set.nolater ? 0 : ids.filter(isDue).length;
   var ap = allPick(), ng = pool(ap, 'ng').length, bm = pool(ap, 'bm').length, due = R.set.nolater ? 0 : pool(ap, 'due').length;
   var h = '<header class="hero"><svg class="marks" viewBox="0 0 112 64" aria-hidden="true"><circle cx="30" cy="32" r="22"/><path d="M66 12l40 40M106 12L66 52"/></svg>' +
     '<p class="eyebrow">臨床工学技士　国家試験・ME2種・模擬試験</p><h1>国試ドリル</h1></header>' + examSeg(true) + cloudHTML();
@@ -1044,6 +1045,7 @@ function vSolve(){
   }
   h += '<section class="panel"><h2 class="sh">' + esc(xName()) + 'を解く</h2><ul class="cond" id="cond">' + condHTML(p) + '</ul>' +
     '<p class="matchn">この範囲　<b class="num" data-total>' + ids.length + '</b> 問（まだ <b class="num" data-left>' + left + '</b> 問）</p>' +
+    '<p class="duenote" data-duenote' + (dueIn ? '' : ' hidden') + '>このうち <b class="num" data-due>' + dueIn + '</b> 問は、復習の日が来た問題です。「始める」を押すと先に出ます。</p>' +
     (open ? '' : '<button type="button" class="btn primary big" data-act="start">始める</button>') +
     '<button type="button" class="btn" data-act="adv-toggle" aria-expanded="' + open + '">' + (open ? '設定を閉じる' : '設定を変える') + '</button></section>';
   if (open) h += settingsHTML(p);
@@ -1081,6 +1083,8 @@ function syncPick(){
   var ce = document.getElementById('cond'); if (ce) ce.innerHTML = condHTML(p);
   var ids = pool(p); all('[data-total]').forEach(function(e){ e.textContent = ids.length; });
   all('[data-left]').forEach(function(e){ e.textContent = ids.filter(function(id){ return status(id) === 'new'; }).length; });
+  var dn = R.set.nolater ? 0 : ids.filter(isDue).length;
+  all('[data-due]').forEach(function(e){ e.textContent = dn; }); all('[data-duenote]').forEach(function(e){ e.hidden = !dn; });
 }
 
 function runBar(i, n, extra){ return '<div class="runbar"><button type="button" class="btn small" data-act="quit">中断</button><span class="prog num">' + (i + 1) + ' / ' + n + '</span><span class="bar"><i class="b-acc" style="width:' + (i / n * 100) + '%"></i></span>' + (extra || '') + '</div>'; }
@@ -1090,7 +1094,7 @@ function vRun(){
   if (SES.mode === 'ox') return vOx();
   if (SES.mode === 'mock') return vMock();
   var key = SES.ids[SES.i], q = Q(key), done = SES.res[key] != null, last = SES.i >= SES.ids.length - 1;
-  var h = runBar(SES.i, SES.ids.length) + (key !== q.id ? '<p class="againnote">もう一度：さっき まちがえた問題です</p>' : '') +
+  var h = runBar(SES.i, SES.ids.length) + (key !== q.id ? '<p class="againnote">もう一度：' + (SES.uq && SES.uq[q.id] === key ? '「自信がない」を押した問題です' : 'さっき まちがえた問題です') + '</p>' : (SES.due && SES.due[q.id] ? '<p class="againnote">復習：前に解いた問題です（忘れていないか確かめます）</p>' : '')) +
     qCard(q, {chosen:SES.ans[key] == null ? null : SES.ans[key], show:done, sc:SES.sc[key]});
   if (done) h += afterHTML(q, last ? '結果を見る' : '次の問題 →', 'next');
   else if (q.am === 'none') h += '<button type="button" class="btn" data-act="reveal">解説を見る（この問題は採点しません）</button>';
@@ -1378,9 +1382,15 @@ var ACT = {
     R.set.adv = false; FOPEN = false;
     if (p.mode === 'ox'){ startOx(ids, p.order, p.n, '○× 一問一答・' + title); return; }
     ids = arrange(ids, p);
+    var due = null;
+    if (p.mode === 'drill' && p.kind === 'auto' && !R.set.nolater){     // the questions whose review day has come go first (up to half of the set)
+      var d = ids.filter(isDue).sort(function(a, b){ return rq(a)[4] - rq(b)[4]; });
+      if (p.n) d = d.slice(0, Math.ceil(p.n / 2));
+      if (d.length){ due = {}; d.forEach(function(id){ due[id] = 1; }); ids = d.concat(ids.filter(function(id){ return !due[id]; })); }
+    }
     if (p.mode === 'mock') ids = ids.filter(function(id){ return Q(id).am !== 'none'; }).slice(0, p.n ? Math.min(p.n, 90) : 90);
     else if (p.n) ids = ids.slice(0, p.n);
-    startSession(p.mode, ids, (p.mode === 'mock' ? '本番形式・' : '') + title, p.again);
+    startSession(p.mode, ids, (p.mode === 'mock' ? '本番形式・' : '') + title, p.again, due);
   },
   'pick': function(el){
     var n = +el.getAttribute('data-n'), q = curQ(), r = route(); if (!q) return;
