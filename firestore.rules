@@ -19,14 +19,23 @@ service cloud.firestore {
       return request.auth != null
         && exists(/databases/$(database)/documents/members/$(request.auth.uid));
     }
-    // 予定表（schedule/）を見てよい学生：クラスコードで登録していて、先生が「見られる」にした人
+    // 予定表（schedule/）を見てよい人：先生が「見られる」にした人。国試ドリルの登録（クラスコード）とは別
     function isViewer() {
-      return isMember()
+      return request.auth != null
         && exists(/databases/$(database)/documents/scheduleViewers/$(request.auth.uid));
     }
     function validProfile(d) {
       return d.sid is string && d.sid.size() > 0 && d.sid.size() <= 20
         && d.name is string && d.name.size() > 0 && d.name.size() <= 40;
+    }
+    // 予定表の申し込み：名前（必須）と所属など（なくてもよい）。メールアドレスと「確認済みか」はログイン中のアカウントのとおり
+    function validRequest(d) {
+      return d.keys().hasOnly(['name', 'note', 'email', 'verified', 'at'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 40
+        && d.note is string && d.note.size() <= 60
+        && d.email == request.auth.token.email
+        && d.verified == (request.auth.token.email_verified == true)
+        && d.at == request.time;
     }
 
     // 問題データの鍵：登録した学生と先生だけが読める。書けるのは先生だけ
@@ -82,16 +91,23 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // 予定表の鍵：秘密鍵（schedule/key）は、先生が「見られる」にした学生と先生だけが読める。
+    // 予定表の鍵：秘密鍵（schedule/key）は、先生が「見られる」にした人と先生だけが読める。
     // 公開鍵（schedule/pub）は、毎朝の自動更新が暗号化に使うので、だれでも読める。書けるのは先生だけ
     match /schedule/{docId} {
       allow read: if docId == 'pub' || isAdmin() || isViewer();
       allow write: if isAdmin();
     }
-    // 予定表を見られる学生の一覧：先生が決める（本人は自分の分だけ読める）
+    // 予定表を見られる人の一覧：先生が決める（本人は自分の分だけ読める）
     match /scheduleViewers/{uid} {
       allow read: if isSelf(uid) || isAdmin();
       allow write: if isAdmin();
+    }
+    // 予定表の申し込み：ログインした人が自分の分だけ出せる（国試ドリルの登録はいらない）。
+    // 先生はすべて見て、「見られる」にするか断る（消す）。本人は自分の分を読み、直し、取り消せる
+    match /scheduleRequests/{uid} {
+      allow read: if isSelf(uid) || isAdmin();
+      allow create, update: if isSelf(uid) && validRequest(request.resource.data);
+      allow delete: if isSelf(uid) || isAdmin();
     }
   }
 }

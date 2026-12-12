@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""松井の予定表（ゼミ生用）のデータ data.json を作る。
+"""松井の予定表のデータ data.json を作る。
 
 カレンダー（iCal）を読み、今週の月曜から rules.json の weeks 週ぶんの予定を取り出して、
   - 題名に rules.json の work_words（授業・会議・学会など）が入っている予定は題名を出す。
@@ -8,7 +8,7 @@
   - 予定の説明・場所・参加者は使わない
 にしてから、公開鍵で暗号化して data.json に書く。鍵は先生用ページ（admin.html）の「予定表の鍵を作る」で、
 先生のブラウザの中で作られ、Firestore に入る。公開鍵（schedule/pub）はだれでも読め、ここで暗号化に使う。
-開けるための秘密鍵（schedule/key）は、先生が「予定表を見られる」にした学生と先生だけが読める（firestore.rules）。
+開けるための秘密鍵（schedule/key）は、先生が「見られる」にした人と先生だけが読める（firestore.rules）。
 
 GitHub Actions（.github/workflows/schedule.yml）から毎朝動かす。ログは公開されるので、予定の中身は出さない。
 
@@ -16,7 +16,7 @@ GitHub Actions（.github/workflows/schedule.yml）から毎朝動かす。ログ
   CAL_ICS_URL  カレンダーの「iCal 形式の非公開URL」（GitHub のシークレット）
   HIDE_WORDS   （なくてよい）この言葉が入った予定は、仕事の言葉があっても必ず伏せる。カンマ区切り（GitHub のシークレット）
 
-手元で試すとき（書き込まずに、学生に見える形を表示する）
+手元で試すとき（書き込まずに、見る人に見える形を表示する）
   python3 build.py --ics 予定.ics --today 2026-12-03 --preview
 公開鍵をファイルで渡して試すとき（{"kid": …, "spki": …} の JSON）
   python3 build.py --ics 予定.ics --pubkey pub.json --out /tmp/data.json
@@ -65,7 +65,7 @@ def load_rules():
 
 
 def public_title(raw, rules, hide):
-    """学生に見せる題名。伏せる予定は None"""
+    """見る人に見せる題名。伏せる予定は None"""
     t = norm(raw)
     if not t or any(h in t for h in hide):
         return None
@@ -203,7 +203,7 @@ def fetch_pubkey():
             return {'kid': f['kid']['stringValue'], 'spki': f['spki']['stringValue']}
         except urllib.error.HTTPError as e:
             if e.code == 404:
-                sys.exit('公開鍵がまだありません。先生用ページ（admin.html）の「予定表（ゼミ生用）」で「予定表の鍵を作る」を押してください。')
+                sys.exit('公開鍵がまだありません。先生用ページ（admin.html）の「予定表」で「予定表の鍵を作る」を押してください。')
             last = 'HTTP ' + str(e.code)
         except Exception as e:
             last = type(e).__name__
@@ -230,7 +230,7 @@ def main():
     ap.add_argument('--today', help='今日の日付（試すとき。例 2026-12-03）')
     ap.add_argument('--out', default=str(HERE / 'data.json'))
     ap.add_argument('--pubkey', help='公開鍵のファイル（試すとき。なければ Firestore の schedule/pub から読む）')
-    ap.add_argument('--preview', action='store_true', help='学生に見える形を表示するだけで、書き込まない')
+    ap.add_argument('--preview', action='store_true', help='見る人に見える形を表示するだけで、書き込まない')
     a = ap.parse_args()
 
     rules = load_rules()

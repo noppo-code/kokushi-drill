@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>松井の予定（ゼミ生用）</title>
+<title>松井の予定</title>
 <meta name="theme-color" content="#1f3f7a">
 <meta name="robots" content="noindex">
 <link rel="icon" href="../icons/icon-192.png" sizes="192x192">
@@ -53,7 +53,7 @@ h1,h2,p{margin:0}
 .navrow{display:flex;gap:10px}
 .navrow > *{flex:1}
 
-/* ---------- sign-in and registration (same as the drill) ---------- */
+/* ---------- sign-in and the request to see the schedule (looks like the drill, but separate from it) ---------- */
 .gate{display:flex;flex-direction:column;gap:18px}
 .hero{display:flex;flex-direction:column;gap:2px;padding-top:6px}
 .hero h1{font-family:var(--display);font-weight:800;font-size:2.1rem;line-height:1.2}
@@ -132,10 +132,11 @@ h1,h2,p{margin:0}
 <script>
 (function(){
 'use strict';
-// 松井の予定（ゼミ生用）。予定は毎朝 GitHub Actions が schedule/data.json に暗号化して置く（schedule/build.py）。
-// 開けるための鍵は Firestore の schedule/key にあり、先生が「見られる」にした学生（scheduleViewers）と先生だけが読める。
+// 松井の予定。予定は毎朝 GitHub Actions が schedule/data.json に暗号化して置く（schedule/build.py）。
+// 開けるための鍵は Firestore の schedule/key にあり、先生が「見られる」にした人（scheduleViewers）と先生だけが読める。
+// 国試ドリルの登録（クラスコード）とは別：見たい人はログインして申し込み（scheduleRequests）、先生が先生用ページで「見られる」にする。
 var app = document.getElementById('app');
-var FB = null, USER = null, ME = null, KEY = null, DATA = null, WEEK = -1;
+var FB = null, USER = null, REQ = null, KEY = null, DATA = null, WEEK = -1;
 var WD = ['日', '月', '火', '水', '木', '金', '土'];
 var FBMSG = {
   'auth/invalid-email': 'メールアドレスの形が正しくありません。',
@@ -146,12 +147,12 @@ var FBMSG = {
   'auth/invalid-login-credentials': 'メールアドレスかパスワードが違います。',
   'auth/wrong-password': 'メールアドレスかパスワードが違います。',
   'auth/user-not-found': 'メールアドレスかパスワードが違います。',
-  'auth/user-disabled': 'このアカウントは使えなくなっています。先生に知らせてください。',
+  'auth/user-disabled': 'このアカウントは使えなくなっています。松井に知らせてください。',
   'auth/too-many-requests': '何度も失敗したため、しばらく待ってからやり直してください。',
   'auth/network-request-failed': '通信できませんでした。電波の状態を確かめてください。',
   'auth/popup-blocked': 'ログイン用の画面が開けませんでした。ポップアップを許可するか、メールアドレスでログインしてください。',
-  'auth/unauthorized-domain': 'このアドレスからのログインがまだ許可されていません（先生の設定待ち）。',
-  'auth/operation-not-allowed': 'このログイン方法がまだオンになっていません（先生の設定待ち）。',
+  'auth/unauthorized-domain': 'このアドレスからのログインがまだ許可されていません（設定待ち）。',
+  'auth/operation-not-allowed': 'このログイン方法がまだオンになっていません（設定待ち）。',
   'auth/web-storage-unsupported': 'このブラウザの設定ではログインできません。プライベートブラウズをやめるか、別のブラウザで開いてください。',
   'unavailable': '通信できませんでした。電波の状態を確かめてください。'
 };
@@ -179,8 +180,8 @@ function stamp(iso){
   return p.month + '月' + p.day + '日（' + p.weekday + '）' + p.hour + ':' + p.minute;
 }
 
-/* ---------- sign-in, registration, waiting ---------- */
-function hero(){ return '<header class="hero"><p class="eyebrow">ゼミ生用</p><h1>松井の予定</h1></header>'; }
+/* ---------- sign-in, the request, waiting ---------- */
+function hero(){ return '<header class="hero"><p class="eyebrow">予定表</p><h1>松井の予定</h1></header>'; }
 function gate(h){ app.className = 'wrap'; app.innerHTML = '<div class="gate">' + hero() + h + '</div>'; }
 function gateWait(msg){ gate('<div role="status"><div class="spin" aria-hidden="true"></div><p class="loading" style="padding:0">' + esc(msg) + '</p></div>'); }
 function gateErr(msg){
@@ -188,42 +189,47 @@ function gateErr(msg){
     '<button type="button" class="linkbtn" data-act="logout">ログアウトする</button></section>');
 }
 function gateLogin(){
-  gate('<section class="panel"><h2>ログイン</h2><p class="lede">国試ドリルと同じアカウントでログインします。先生が「見られる」にしたゼミ生だけが見られます。</p>' +
+  gate('<section class="panel"><h2>ログイン</h2><p class="lede">この予定表は、松井が「見られる」にした人だけが見られます。ログインして申し込んでください。国試ドリルのアカウントがある人は、それでログインしてもかまいません（国試ドリルの登録とは別に、申し込みが必要です）。</p>' +
     '<button type="button" class="btn primary" data-act="g-login">Googleアカウントでログイン</button>' +
     '<p class="or">またはメールアドレスで</p>' +
     '<div class="field"><label for="lmail">メールアドレス</label><input id="lmail" type="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false"></div>' +
-    '<div class="field"><label for="lpass">パスワード</label><input id="lpass" type="password" autocomplete="current-password" minlength="6"><small>国試ドリルで使っていない人は「はじめて使う」を押すと、このパスワード（6文字以上）で登録されます。</small></div>' +
+    '<div class="field"><label for="lpass">パスワード</label><input id="lpass" type="password" autocomplete="current-password" minlength="6"><small>はじめての人は「はじめて使う」を押すと、このメールアドレスとパスワード（6文字以上）でアカウントができます。</small></div>' +
     '<p class="err" id="lerr" role="alert"></p><p class="okmsg" id="lok" role="status"></p>' +
     '<div class="navrow"><button type="button" class="btn" data-act="e-signup">はじめて使う</button><button type="button" class="btn primary" data-act="e-login">ログイン</button></div>' +
     '<button type="button" class="linkbtn" data-act="e-reset">パスワードを忘れたとき</button></section>');
 }
-function gateJoin(){
-  gate('<section class="panel"><h2>はじめに登録します</h2><p class="lede">国試ドリルと同じ登録です。先生から聞いたクラスコードと、学籍番号・名前を入れてください。</p>' +
-    '<div class="field"><label for="jcode">クラスコード</label><input id="jcode" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="16"></div>' +
-    '<div class="field"><label for="jsid">学籍番号</label><input id="jsid" autocomplete="off" maxlength="20"></div>' +
-    '<div class="field"><label for="jname">名前</label><input id="jname" autocomplete="name" maxlength="40"><small>先生が見てわかる名前（例：山田 花子）</small></div>' +
-    '<p class="err" id="jerr" role="alert"></p><button type="button" class="btn primary" data-act="m-join">登録する</button>' +
+function gateRequest(){
+  var r = REQ || {}, again = !!REQ, label = again ? '直して送る' : '申し込む';
+  gate('<section class="panel"><h2>' + (again ? '申し込みを直す' : '見たい人は申し込んでください') + '</h2>' +
+    '<p class="lede">名前を書いて申し込むと、松井が確かめてから見られるようになります。国試ドリルの登録とは別です。</p>' +
+    '<div class="field"><label for="rname">名前</label><input id="rname" autocomplete="name" maxlength="40" value="' + esc(r.name) + '"><small>松井が見てわかる名前（例：山田 花子）</small></div>' +
+    '<div class="field"><label for="rnote">所属・学籍番号など（なくてもかまいません）</label><input id="rnote" autocomplete="off" maxlength="60" value="' + esc(r.note) + '"><small>例：4年・松井ゼミ、学籍番号、臨床工学科の教員 など</small></div>' +
+    '<p class="err" id="rerr" role="alert"></p><button type="button" class="btn primary" data-act="req-send" data-label="' + label + '">' + label + '</button>' +
+    (again ? '<button type="button" class="linkbtn" data-act="req-back">直さずに戻る</button>' : '') +
     '<p class="lede">ログイン中：' + esc(USER && USER.email) + '　<button type="button" class="linkbtn" data-act="logout">別のアカウントにする</button></p></section>');
 }
-function gateNotYet(justJoined){
-  gate('<section class="panel"><h2>' + (justJoined ? '登録しました' : 'まだ見られません') + '</h2>' +
-    '<p class="lede">この予定表は、先生が「見られる」にしたゼミ生だけが見られます。先生に「予定表を見たい」と伝えてください。見られるようになったら、下のボタンで確かめられます。</p>' +
-    '<dl class="acct"><dt>登録名</dt><dd>' + esc(ME && ME.name) + (ME && ME.sid ? '（' + esc(ME.sid) + '）' : '') + '</dd><dt>アカウント</dt><dd>' + esc(USER && USER.email) + '</dd></dl>' +
+function gateWaiting(justSent){
+  var r = REQ || {};
+  gate('<section class="panel"><h2>' + (justSent ? '申し込みました' : '確認を待っています') + '</h2>' +
+    '<p class="lede">松井が確かめて「見られる」にすると、予定表が見られるようになります。少し時間がかかることがあります。見られるようになったかは、下のボタンで確かめられます。</p>' +
+    '<dl class="acct"><dt>名前</dt><dd>' + esc(r.name) + '</dd>' + (r.note ? '<dt>所属など</dt><dd>' + esc(r.note) + '</dd>' : '') + '<dt>アカウント</dt><dd>' + esc(USER && USER.email) + '</dd></dl>' +
     '<button type="button" class="btn primary" data-act="recheck">もう一度確かめる</button>' +
+    '<button type="button" class="linkbtn" data-act="req-edit">申し込みを直す</button>' +
     '<button type="button" class="linkbtn" data-act="logout">別のアカウントにする</button></section>');
 }
 function fail(e){
   var c = e && e.code;
-  if (c === 'nokey') gateErr('予定表の準備がまだ終わっていません（先生の設定待ち）。');
+  if (c === 'nokey') gateErr('予定表の準備がまだ終わっていません（設定待ち）。');
+  else if (c === 'notready') gateErr('予定表の準備がまだ終わっていません（設定待ち）。しばらくしてから開き直してください。');
   else if (c === 'nodata') gateErr('まだ予定が載っていません（毎朝の自動更新を待っています）。');
-  else if (c === 'kid' || c === 'badkey') gateErr('予定表を開けませんでした。鍵が新しくなったばかりかもしれません。しばらくしてから読み込み直し、続くときは先生に知らせてください。');
+  else if (c === 'kid' || c === 'badkey') gateErr('予定表を開けませんでした。鍵が新しくなったばかりかもしれません。しばらくしてから読み込み直し、続くときは松井に知らせてください。');
   else if (c === 'net') gateErr(navigator.onLine === false ? 'オフラインのため読み込めません。電波のあるところで開き直してください。' : '予定を読み込めませんでした。通信の状態を確かめてください。');
   else gateErr(fbMsg(e, '読み込めませんでした。'));
 }
 
 /* ---------- loading ---------- */
 function enter(u){
-  USER = u; KEY = null; DATA = null;
+  USER = u; KEY = null; DATA = null; REQ = null;
   gateWait('読み込んでいます…');
   var fx = FB.fx;
   fx.getDoc(fx.doc(FB.db, 'schedule', 'key')).then(function(s){
@@ -231,16 +237,19 @@ function enter(u){
     KEY = s.data();
     return loadData();
   }).catch(function(e){
-    if (e && e.code === 'permission-denied') return checkMember(false);
+    if (e && e.code === 'permission-denied') return checkRequest();   // まだ「見られる」になっていない
     fail(e);
   });
 }
-function checkMember(justJoined){
+// 見られない人：申し込みがあれば「確認を待っています」、なければ申し込みの画面
+function checkRequest(){
   var fx = FB.fx;
-  return fx.getDoc(fx.doc(FB.db, 'members', USER.uid)).then(function(s){
-    if (!s.exists()){ gateJoin(); return; }
-    ME = s.data(); gateNotYet(justJoined);
-  }).catch(fail);
+  return fx.getDoc(fx.doc(FB.db, 'scheduleRequests', USER.uid)).then(function(s){
+    if (!s.exists()){ REQ = null; gateRequest(); return; }
+    REQ = s.data(); gateWaiting(false);
+  }).catch(function(e){
+    fail(e && e.code === 'permission-denied' ? {code:'notready'} : e);   // データベースのルールがまだ新しくなっていない
+  });
 }
 function loadData(quiet){
   if (!quiet) gateWait('予定を読み込んでいます…');
@@ -270,7 +279,7 @@ function render(){
   var byDay = {};
   DATA.items.forEach(function(it){ (byDay[it.d] = byDay[it.d] || []).push(it); });
   var age = Date.now() - Date.parse(DATA.updated);
-  var h = '<header class="top"><div><p class="eyebrow">ゼミ生用</p><h1>松井の予定</h1></div>' +
+  var h = '<header class="top"><div><p class="eyebrow">予定表</p><h1>松井の予定</h1></div>' +
     '<div class="upd"><span>最終更新 <b>' + esc(stamp(DATA.updated)) + '</b></span><button type="button" class="btn small" data-act="refresh">最新にする</button></div></header>';
   if (age > 36 * 3600 * 1000) h += '<p class="stale">自動更新が止まっているようです。そのあとに入った予定は載っていないかもしれません。</p>';
   h += '<div class="weeks" role="group" aria-label="週の切り替え">' + weeks.map(function(w, i){
@@ -294,17 +303,20 @@ function render(){
 }
 
 /* ---------- actions ---------- */
-function join(el){
-  var code = val('jcode').toUpperCase().replace(/[\s\-‐－ー]/g, ''), sid = val('jsid').trim(), name = val('jname').trim();
-  if (!code || !sid || !name){ setMsg('jerr', 'クラスコード・学籍番号・名前をすべて入れてください。'); return; }
-  if (!/^[A-Z0-9]{4,16}$/.test(code)){ setMsg('jerr', 'クラスコードは英字と数字です。先生から聞いたとおりに入れてください。'); return; }
-  setMsg('jerr', ''); busy(true); el.textContent = '登録しています…';
-  var fx = FB.fx, email = (USER && USER.email) || '';
-  fx.setDoc(fx.doc(FB.db, 'members', USER.uid), {code:code, sid:sid, name:name, email:email, joinedAt:fx.serverTimestamp()}).then(function(){
-    ME = {code:code, sid:sid, name:name, email:email}; gateNotYet(true);
-  }, function(e){
-    busy(false); el.textContent = '登録する';
-    setMsg('jerr', e && e.code === 'permission-denied' ? 'クラスコードが違うか、受付が終わっています。先生に確かめてください。' : fbMsg(e, '登録できませんでした。'));
+// 申し込み：メールアドレスと「確認済みのアドレスか」は、ルールがログイン中のアカウントと照らし合わせるので、ログインの情報（トークン）からそのまま入れる
+function sendRequest(el){
+  var name = val('rname').trim(), note = val('rnote').trim(), label = el.getAttribute('data-label') || '申し込む';
+  if (!name){ setMsg('rerr', '名前を入れてください。'); return; }
+  setMsg('rerr', ''); busy(true); el.textContent = '送っています…';
+  var fx = FB.fx;
+  USER.getIdTokenResult().then(function(t){
+    var c = t.claims || {}, d = {name:name, note:note, email:c.email || USER.email || '', verified:c.email_verified === true};
+    return fx.setDoc(fx.doc(FB.db, 'scheduleRequests', USER.uid), Object.assign({at:fx.serverTimestamp()}, d)).then(function(){
+      REQ = d; gateWaiting(true);
+    });
+  }).catch(function(e){
+    busy(false); el.textContent = label;
+    setMsg('rerr', fbMsg(e, '申し込めませんでした。'));
   });
 }
 function emailAuth(isNew){
@@ -332,7 +344,9 @@ var ACT = {
     FB.fx.sendPasswordResetEmail(FB.auth, m).then(function(){ setMsg('lok', 'パスワードを決め直すためのメールを送りました。届かないときは、迷惑メールのフォルダも見てください。'); },
       function(e){ setMsg('lerr', fbMsg(e, 'メールを送れませんでした。')); });
   },
-  'm-join': function(el){ join(el); },
+  'req-send': function(el){ sendRequest(el); },
+  'req-edit': function(){ gateRequest(); },
+  'req-back': function(){ gateWaiting(false); },
   'recheck': function(){ if (USER) enter(USER); else location.reload(); },
   'refresh': function(el){
     el.disabled = true;
@@ -349,7 +363,7 @@ document.addEventListener('keydown', function(e){
   if (e.key !== 'Enter') return;
   var id = e.target && e.target.id;
   if (id === 'lpass' || id === 'lmail'){ e.preventDefault(); ACT['e-login'](); }
-  else if (id === 'jcode' || id === 'jsid' || id === 'jname'){ e.preventDefault(); var b = app.querySelector('[data-act="m-join"]'); if (b && !b.disabled) join(b); }
+  else if (id === 'rname' || id === 'rnote'){ e.preventDefault(); var b = app.querySelector('[data-act="req-send"]'); if (b && !b.disabled) sendRequest(b); }
 });
 
 /* ---------- start ---------- */

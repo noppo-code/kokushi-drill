@@ -89,9 +89,10 @@ td.nm small{color:var(--muted)}
 .navrow{display:flex;gap:10px}.navrow > *{flex:1}
 .sub{margin:4px 0 0;font-size:.95rem}
 .vlist{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:10px}
-.vlist li{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--rule)}
+.vlist li{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:8px 12px;border-top:1px solid var(--rule)}
 .vlist li:first-child{border-top:0}
 .vlist small{color:var(--muted)}
+.vlist .unv{color:var(--due);font-weight:700}
 .loading{padding:48px 0;text-align:center;color:var(--muted)}
 [hidden]{display:none!important}
 @media (max-width:600px){ th,td{padding:7px 8px} .code .cv{font-size:1.4rem} }
@@ -118,7 +119,7 @@ const bk = () => BOOKS[BOOK];
 const ALPH = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const app = document.getElementById('app');
 const ST = {user:null, info:null, keys:{}, codes:[], members:[], sums:{}, q:'', sort:'sid', err:'', bookErr:'', info2:null, loaded:false, denied:false,
-  sched:{pub:null, data:null, key:null, viewers:[], denied:false, err:''}, sq:''};
+  sched:{pub:null, data:null, key:null, viewers:[], reqs:[], denied:false, err:''}};
 let FB = null;
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -143,7 +144,7 @@ const hashKey = () => { const m = /(?:^#|&)k=([A-Za-z0-9_-]{43})(?:&|$)/.exec(lo
 function b64u(s){ s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; const bin = atob(s), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a; }
 async function kidOf(k){ const h = new Uint8Array(await crypto.subtle.digest('SHA-256', b64u(k))); return Array.from(h.slice(0, 8), b => b.toString(16).padStart(2, '0')).join(''); }
 function newCode(){ const r = crypto.getRandomValues(new Uint8Array(6)); return Array.from(r, b => ALPH[b % ALPH.length]).join(''); }
-// 予定表の鍵：このブラウザの中で作り、秘密鍵を schedule/key（見られる学生と先生だけ）、公開鍵を schedule/pub（だれでも。毎朝の自動更新が使う）に置く。
+// 予定表の鍵：このブラウザの中で作り、秘密鍵を schedule/key（見られる人と先生だけ）、公開鍵を schedule/pub（だれでも。毎朝の自動更新が使う）に置く。
 // 鍵IDは公開鍵（SPKI）のSHA-256の先頭16桁
 const std64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s); };
 async function newScheduleKey(){
@@ -198,9 +199,14 @@ function codesHTML(){
       : '<p class="state warn">まだクラスコードがありません。下で作ってください。</p>') +
     '<div class="row"><input type="text" id="clabel" maxlength="40" placeholder="名前（例：2年生 2026年度）" aria-label="クラスコードの名前" class="grow"><button type="button" class="btn primary" data-act="new-code">新しいコードを作る</button></div></section>';
 }
+// 予定表の申し込み・見られる人の1行：名前、所属など、メールアドレス（パスワードで作ったアカウントは「アドレス未確認」）
+function whoHTML(x){
+  const sub = [x.note, x.sid, x.email].filter(Boolean).map(esc).join('・');
+  return '<b>' + esc(x.name || '（名前なし）') + '</b> <small>' + sub + (x.verified === false ? (sub ? '・' : '') + '<span class="unv" title="メールアドレスとパスワードで作ったアカウントです。本人のアドレスかどうかは確かめられていません。心当たりのない人は断ってください。">アドレス未確認</span>' : '') + '</small>';
+}
 function scheduleHTML(){
   const S = ST.sched, pubKid = S.pub && S.pub.kid, have = !!(S.key && S.key.kid && S.key.kid === pubKid), day = 36 * 3600e3;
-  let h = '<section class="panel"><h2>予定表（ゼミ生用）</h2><p class="lede">毎朝、先生のカレンダーから自動で作る予定表です。授業・会議など以外は「予定あり」と時間だけにして、暗号化して載せています。ここで「見られる」にした学生だけが開けます。　<a href="schedule/" target="_blank" rel="noopener">予定表を開く</a></p>';
+  let h = '<section class="panel"><h2>予定表</h2><p class="lede">毎朝、先生のカレンダーから自動で作る予定表です。授業・会議など以外は「予定あり」と時間だけにして、暗号化して載せています。見たい人が予定表のページから申し込み、ここで「見られる」にした人だけが開けます（国試ドリルの登録とは別です）。　<a href="schedule/" target="_blank" rel="noopener">予定表を開く</a></p>';
   if (S.denied) return h + '<p class="state warn"><b>まだです</b><span>予定表のためのデータベースのルールが、まだ公開されていません。Firestore の「ルール」に新しいルール（firestore.rules）を貼り付けて公開してください。</span></p></section>';
   if (S.err) h += '<p class="state ng">' + esc(S.err) + '</p>';
   if (have) h += '<div class="row"><p class="state ok grow"><b>鍵</b><span>作成済み（鍵ID ' + esc(S.key.kid) + '）</span></p><button type="button" class="linkbtn" data-act="make-skey">鍵を作り直す</button></div>';
@@ -211,18 +217,16 @@ function scheduleHTML(){
   else {
     const t = new Date(D.updated), old = Date.now() - t > day;
     h += '<p class="state ' + (old ? 'warn' : 'ok') + '"><b>更新</b><span>最終更新 ' + esc(fmtDT(t)) + (old ? '　自動更新が止まっているようです。GitHub の Actions を確かめてください。' : '') +
-      (pubKid && D.kid !== pubKid ? '　（鍵が新しくなったので、次の自動更新から学生が開けるようになります）' : '') + '</span></p>';
+      (pubKid && D.kid !== pubKid ? '　（鍵が新しくなったので、次の自動更新から見られる人が開けるようになります）' : '') + '</span></p>';
   }
-  const vs = S.viewers.slice().sort((a, b) => String(a.sid).localeCompare(String(b.sid), 'ja', {numeric:true}));
-  h += '<h3 class="sub">見られる学生（' + vs.length + '人）</h3>' + (vs.length ? '<ul class="vlist">' + vs.map(v => '<li><span class="grow"><b>' + esc(v.name) + '</b> <small>' + esc(v.sid) + (v.email ? '・' + esc(v.email) : '') + '</small></span><button type="button" class="btn small" data-act="sv-del" data-uid="' + esc(v.uid) + '">外す</button></li>').join('') + '</ul>'
-    : '<p class="lede">まだいません。下で学生を探して追加してください。</p>');
-  const q = ST.sq.trim().toLowerCase(), vset = new Set(vs.map(v => v.uid));
-  h += '<div class="row"><input type="search" id="svq" value="' + esc(ST.sq) + '" placeholder="学籍番号・名前で学生を探して追加" aria-label="予定表を見られるようにする学生を探す" class="grow"></div>';
-  if (q){
-    const hits = ST.members.filter(m => !vset.has(m.uid) && (m.sid + ' ' + m.name + ' ' + m.email).toLowerCase().indexOf(q) >= 0).slice(0, 12);
-    h += hits.length ? '<ul class="vlist">' + hits.map(m => '<li><span class="grow"><b>' + esc(m.name) + '</b> <small>' + esc(m.sid) + '・' + esc(m.email) + '</small></span><button type="button" class="btn small primary" data-act="sv-add" data-uid="' + esc(m.uid) + '">見られるようにする</button></li>').join('') + '</ul>'
-      : '<p class="lede">見つかりません。まだ登録していない学生は、予定表のページ（または国試ドリル）でクラスコードを入れて登録してもらうと、ここに出ます。</p>';
-  }
+  const rq = S.reqs.slice().sort((a, b) => (a.at || 0) - (b.at || 0));
+  h += '<h3 class="sub">申し込み（' + rq.length + '人）</h3>' + (rq.length ? '<ul class="vlist">' + rq.map(r => '<li><span class="grow">' + whoHTML(r) + (r.at ? ' <small>（' + esc(fmtDT(r.at)) + ' 申し込み）</small>' : '') + '</span>' +
+      '<button type="button" class="btn small primary" data-act="sv-ok" data-uid="' + esc(r.uid) + '">見られるようにする</button><button type="button" class="btn small" data-act="sv-no" data-uid="' + esc(r.uid) + '">断る</button></li>').join('') + '</ul>'
+    : '<p class="lede">いまはありません。見てほしい人には、予定表のページを開いて申し込んでもらってください。</p>') +
+    '<div class="row"><button type="button" class="btn small" data-act="copy-surl">予定表のアドレスをコピー</button></div>';
+  const vs = S.viewers.slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'ja'));
+  h += '<h3 class="sub">見られる人（' + vs.length + '人）</h3>' + (vs.length ? '<ul class="vlist">' + vs.map(v => '<li><span class="grow">' + whoHTML(v) + '</span><button type="button" class="btn small" data-act="sv-del" data-uid="' + esc(v.uid) + '">外す</button></li>').join('') + '</ul>'
+    : '<p class="lede">まだいません。申し込みが来たら、上の「見られるようにする」を押してください。</p>');
   return h + '</section>';
 }
 // 全分野版のアプリ（まとめ v:2）と前の医学系ドリル（v:1）の記録を、いま見ている一覧の形にそろえる
@@ -339,10 +343,12 @@ async function loadSched(){
   const S = ST.sched; S.err = ''; S.denied = false;
   S.data = await fetch('schedule/data.json', {cache:'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null);
   try {
-    const [key, pub, vs] = await Promise.all([fx.getDoc(fx.doc(FB.db, 'schedule', 'key')), fx.getDoc(fx.doc(FB.db, 'schedule', 'pub')), fx.getDocs(fx.collection(FB.db, 'scheduleViewers'))]);
+    const [key, pub, vs, rq] = await Promise.all([fx.getDoc(fx.doc(FB.db, 'schedule', 'key')), fx.getDoc(fx.doc(FB.db, 'schedule', 'pub')),
+      fx.getDocs(fx.collection(FB.db, 'scheduleViewers')), fx.getDocs(fx.collection(FB.db, 'scheduleRequests'))]);
     S.key = key.exists() ? {kid:key.data().kid} : null;
     S.pub = pub.exists() ? {kid:pub.data().kid} : null;
     S.viewers = vs.docs.map(d => Object.assign({uid:d.id}, d.data()));
+    S.reqs = rq.docs.map(d => Object.assign({uid:d.id}, d.data(), {at:tsd(d.data().at)}));
   } catch (e){
     if (e && e.code === 'permission-denied') S.denied = true;
     else S.err = msg(e, '予定表の設定を読み込めませんでした。');
@@ -412,12 +418,12 @@ const ACT = {
     if (!await confirmBox(m.name + '（' + m.sid + '）の登録を取り消し、記録も消します。元に戻せません。', '取り消す')) return;
     try {
       await Promise.all(['members', 'summaries', 'progress'].map(c => fx.deleteDoc(fx.doc(FB.db, c, uid))));
-      await Promise.allSettled(['summaries', 'progress'].map(c => fx.deleteDoc(fx.doc(FB.db, 'books', 'ketsueki', c, uid))).concat(fx.deleteDoc(fx.doc(FB.db, 'scheduleViewers', uid))));
+      await Promise.allSettled(['summaries', 'progress'].map(c => fx.deleteDoc(fx.doc(FB.db, 'books', 'ketsueki', c, uid))));   // 予定表を見られるかは別に決めるので、ここでは変えない
       toast('登録を取り消しました'); await loadAll();
     } catch (e){ toast(msg(e, '取り消せませんでした。')); }
   },
   'make-skey': async el => {
-    if ((ST.sched.key || ST.sched.pub) && !await confirmBox('予定表の鍵を作り直します。次の自動更新（毎朝5時ごろ）まで、学生は予定表を開けなくなります。', '作り直す')) return;
+    if ((ST.sched.key || ST.sched.pub) && !await confirmBox('予定表の鍵を作り直します。次の自動更新（毎朝5時ごろ）まで、見られる人も予定表を開けなくなります。', '作り直す')) return;
     el.disabled = true;
     try {
       const k = await newScheduleKey();
@@ -426,19 +432,31 @@ const ACT = {
       toast('予定表の鍵を作りました'); await loadAll();
     } catch (e){ el.disabled = false; toast(msg(e, '作れませんでした。')); }
   },
-  'sv-add': async el => {
-    const uid = el.getAttribute('data-uid'), m = ST.members.find(x => x.uid === uid); if (!m) return;
+  // 申し込みを認める：見られる人に入れてから、申し込みを消す
+  'sv-ok': async el => {
+    const uid = el.getAttribute('data-uid'), r = ST.sched.reqs.find(x => x.uid === uid); if (!r) return;
     el.disabled = true;
     try {
-      await fx.setDoc(fx.doc(FB.db, 'scheduleViewers', uid), {name:m.name || '', sid:m.sid || '', email:m.email || '', at:fx.serverTimestamp()});
-      ST.sq = ''; toast((m.name || '') + ' さんが予定表を見られるようにしました'); await loadAll();
-    } catch (e){ el.disabled = false; toast(msg(e, '追加できませんでした。')); }
+      await fx.setDoc(fx.doc(FB.db, 'scheduleViewers', uid), {name:r.name || '', note:r.note || '', email:r.email || '', verified:r.verified === true, at:fx.serverTimestamp()});
+      await fx.deleteDoc(fx.doc(FB.db, 'scheduleRequests', uid)).catch(() => {});
+      toast((r.name || '') + ' さんが予定表を見られるようにしました'); await loadAll();
+    } catch (e){ el.disabled = false; toast(msg(e, '見られるようにできませんでした。')); }
+  },
+  'sv-no': async el => {
+    const uid = el.getAttribute('data-uid'), r = ST.sched.reqs.find(x => x.uid === uid); if (!r) return;
+    if (!await confirmBox((r.name || '') + ' さんの申し込みを断ります（申し込みを消します）。', '断る')) return;
+    try { await fx.deleteDoc(fx.doc(FB.db, 'scheduleRequests', uid)); toast('申し込みを断りました'); await loadAll(); }
+    catch (e){ toast(msg(e, '断れませんでした。')); }
   },
   'sv-del': async el => {
     const uid = el.getAttribute('data-uid'), v = ST.sched.viewers.find(x => x.uid === uid); if (!v) return;
-    if (!await confirmBox((v.name || '') + '（' + (v.sid || '') + '）を、予定表を見られる学生から外します。', '外す')) return;
+    if (!await confirmBox((v.name || '') + ' さんを、予定表を見られる人から外します。', '外す')) return;
     try { await fx.deleteDoc(fx.doc(FB.db, 'scheduleViewers', uid)); toast('外しました'); await loadAll(); }
     catch (e){ toast(msg(e, '外せませんでした。')); }
+  },
+  'copy-surl': () => {
+    const u = new URL('schedule/', location.href).href;
+    navigator.clipboard.writeText(u).then(() => toast('コピーしました：' + u), () => toast('コピーできませんでした'));
   },
   book: async el => { BOOK = el.getAttribute('data-book'); ST.q = ''; await loadAll(); },
   csv: () => csv(),
@@ -451,8 +469,8 @@ document.addEventListener('click', e => {
 let qt = null;
 document.addEventListener('input', e => {
   const id = e.target.id;
-  if (id !== 'q' && id !== 'svq') return;
-  if (id === 'q') ST.q = e.target.value; else ST.sq = e.target.value;
+  if (id !== 'q') return;
+  ST.q = e.target.value;
   clearTimeout(qt);
   qt = setTimeout(() => { const pos = e.target.selectionStart; render(); const q = document.getElementById(id); q.focus(); q.setSelectionRange(pos, pos); }, 250);
 });
