@@ -411,6 +411,13 @@ async function loadSched(){
     if (e && e.code === 'permission-denied') S.bookDenied = true;
     else S.err = msg(e, '予約を読み込めませんでした。');
   }
+  // 承認待ちの件数（名前や用件は入れない）を、だれでも読める schedule/inbox に正しく入れておく（デイボードの毎朝の確認が読む）
+  if (S.bookDenied || S.err) return;
+  try {
+    const n = S.bookings.filter(b => b.status === 'pending' && b.date >= todayISO()).length;
+    const ref = fx.doc(FB.db, 'schedule', 'inbox'), cur = await fx.getDoc(ref);
+    if (!cur.exists() || cur.data().pending !== n) await fx.setDoc(ref, {pending:n, seen:fx.serverTimestamp()}, {merge:true});
+  } catch (e){ /* 数を直せなくても、このページの表示には関係ない */ }
 }
 const findBk = el => { const [uid, id] = String(el.getAttribute('data-k')).split('/'); return ST.sched.bookings.find(b => b.uid === uid && b.id === id); };
 function csv(){

@@ -479,6 +479,15 @@ function openBooking(d, m){
     '<p class="lede">申し込んだだけでは、予約はまだ決まりません。松井が承認すると決まります。</p>');
   var t = document.getElementById('bkpurpose'); if (t) t.focus();
 }
+// 承認待ちの件数（schedule/inbox、名前や用件は入れない）を1つ増やす。デイボードの毎朝の確認がこれを読む。
+// うまくいかなくても予約の申し込みはできていて、数は先生用ページを開いたときに正しく直る
+function bumpInbox(){
+  var fx = FB.fx, ref = fx.doc(FB.db, 'schedule', 'inbox');
+  fx.getDoc(ref).then(function(s){
+    var v = s.exists() ? s.data().pending : 0;
+    return fx.setDoc(ref, {pending:(typeof v === 'number' ? v : 0) + 1, last:fx.serverTimestamp()}, {merge:true});
+  }).catch(function(){});
+}
 function sendBooking(el){
   if (!BK) return;
   var d = BK.d, m = BK.m, len = +val('bklen'), purpose = val('bkpurpose').trim(), name = val('bkname').trim();
@@ -495,6 +504,7 @@ function sendBooking(el){
   }).then(function(){
     MINE.push({id:id, date:d, s:s, e:e, purpose:purpose, status:'pending'});
     if (VIEWER) VIEWER.name = name;
+    bumpInbox();
     closeModal(); BOOK = false; render(); toast('申し込みました。松井が承認すると予約が決まります');
   }, function(err){
     el.disabled = false; el.textContent = '申し込む';

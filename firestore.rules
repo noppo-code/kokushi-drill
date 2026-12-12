@@ -106,8 +106,18 @@ service cloud.firestore {
     // 公開鍵（schedule/pub）は、毎朝の自動更新が暗号化に使うので、だれでも読める。書けるのは先生だけ。
     // 予約を受け付ける時間（schedule/settings）も、見られる人と先生が読める
     match /schedule/{docId} {
-      allow read: if docId == 'pub' || isAdmin() || isViewer();
+      allow read: if docId == 'pub' || docId == 'inbox' || isAdmin() || isViewer();
       allow write: if isAdmin();
+      // 承認待ちの件数だけの文書（schedule/inbox：pending と last。名前や用件は入れない）。だれでも読める（デイボードの毎朝の確認が読む）。
+      // 見られる人は申し込んだときに1つ増やすことだけができ、先生用ページが開くたびに正しい数に直す
+      allow create: if docId == 'inbox' && isViewer()
+        && request.resource.data.keys().hasOnly(['pending', 'last'])
+        && request.resource.data.pending == 1
+        && request.resource.data.last == request.time;
+      allow update: if docId == 'inbox' && isViewer()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pending', 'last'])
+        && request.resource.data.pending == resource.data.pending + 1
+        && request.resource.data.last == request.time;
     }
     // 予定表を見られる人の一覧：先生が決める（本人は自分の分だけ読める）
     match /scheduleViewers/{uid} {
