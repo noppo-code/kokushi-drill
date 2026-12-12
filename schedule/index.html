@@ -140,6 +140,13 @@ h1,h2,p{margin:0}
 .st.ok{background:var(--ok-soft);color:var(--ok)}
 .st.no{background:var(--ng-soft);color:var(--ng)}
 .legend i.m{background:var(--ok)}
+.result{background:var(--surface);border:2px solid var(--ok);border-radius:var(--r);padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.result.bad{border-color:var(--ng)}
+.result h2{font-size:1.1rem}
+.result ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.result li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:1rem}
+.result li b{font-variant-numeric:tabular-nums}
+.result .btn{align-self:flex-start}
 .mine{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .mine li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:8px 0;border-top:1px solid var(--rule)}
 .mine li:first-child{border-top:0}
@@ -381,6 +388,7 @@ function render(){
   var h = '<header class="top"><div><p class="eyebrow">予定表</p><h1>松井の予定</h1></div>' +
     '<div class="upd"><span>最終更新 <b>' + esc(stamp(DATA.updated)) + '</b></span><button type="button" class="btn small" data-act="refresh">最新にする</button></div></header>';
   if (age > 36 * 3600 * 1000) h += '<p class="stale">自動更新が止まっているようです。そのあとに入った予定は載っていないかもしれません。</p>';
+  h += resultHTML();
   if (CANBOOK) h += BOOK
     ? '<div class="bookbar on" role="status"><span>点線の枠（空いている時間）を押すと、その時間から申し込めます。松井が承認すると予約が決まります。</span><button type="button" class="btn small" data-act="book-mode">申し込みをやめる</button></div>'
     : '<div class="bookbar"><span>空いている時間に、松井との予約を申し込めます（' + esc(SET.days.slice().sort(function(a, b){ return ((a + 6) % 7) - ((b + 6) % 7); }).map(function(x){ return WD[x]; }).join('・')) + ' ' + esc(hm(SET.start)) + '〜' + esc(hm(SET.end)) + '）。</span><button type="button" class="btn primary small" data-act="book-mode">予約を申し込む</button></div>';
@@ -413,6 +421,27 @@ function slotsHTML(d){
   return '<div class="slots" role="group" aria-label="' + esc(mdw(d)) + 'の空いている時間">' + s.map(function(m){
     return '<button type="button" class="slot" data-act="slot" data-d="' + d + '" data-m="' + m + '" aria-label="' + esc(mdw(d) + ' ' + hm(hhmm(m)) + 'から申し込む') + '">' + esc(hm(hhmm(m))) + '</button>';
   }).join('') + '</div>';
+}
+// 結果のお知らせ：前に「わかりました」を押したあとに、承認・お断り・取り消しが決まった予約（今日から先のもの）を、ページのいちばん上に大きく出す。
+// 見たところまでは、このブラウザに覚えておく（決まった時刻 decidedAt で比べる。覚えておけないブラウザでは毎回出る）
+var SEEN_MEM = 0;   // 覚えておけないブラウザでも、開いている間は「わかりました」を守る
+function seenKey(){ return 'kokushi-schedule-seen-' + (USER && USER.uid); }
+function seenAt(){ var v = 0; try { v = +localStorage.getItem(seenKey()) || 0; } catch (e){} return Math.max(v, SEEN_MEM); }
+function decidedMs(b){ var t = b.decidedAt; return t && t.toDate ? t.toDate().getTime() : 0; }
+function changedBookings(){
+  var today = todayJST(), seen = seenAt();
+  return MINE.filter(function(b){ return b.status !== 'pending' && STL[b.status] && b.date >= today && decidedMs(b) > seen; })
+    .sort(function(a, b){ return (a.date + a.s).localeCompare(b.date + b.s); });
+}
+function resultHTML(){
+  if (!CANBOOK) return '';
+  var list = changedBookings();
+  if (!list.length) return '';
+  var bad = list.every(function(b){ return b.status !== 'ok'; });
+  return '<section class="result' + (bad ? ' bad' : '') + '" role="status"><h2>予約の結果のお知らせ</h2><ul>' + list.map(function(b){
+    var st = STL[b.status];
+    return '<li><span class="st ' + st[1] + '">' + (b.status === 'no' ? 'お断りになりました' : st[0]) + '</span><b>' + esc(mdw(b.date) + ' ' + hm(b.s) + '–' + hm(b.e)) + '</b><span>' + esc(b.purpose) + '</span></li>';
+  }).join('') + '</ul><button type="button" class="btn small" data-act="seen">わかりました</button></section>';
 }
 // あなたの予約：今日から先のもの（取り消し・お断りも、日が過ぎるまでは出す）
 function mineHTML(){
@@ -540,6 +569,12 @@ var ACT = {
     render();
   },
   'slot': function(el){ openBooking(el.getAttribute('data-d'), +el.getAttribute('data-m')); },
+  'seen': function(){
+    var last = MINE.reduce(function(m, b){ return Math.max(m, decidedMs(b)); }, 0) || Date.now();
+    SEEN_MEM = last;
+    try { localStorage.setItem(seenKey(), String(last)); } catch (e){}
+    render();
+  },
   'bk-close': function(){ closeModal(); },
   'bk-send': function(el){ sendBooking(el); },
   'bk-cancel': function(el){
