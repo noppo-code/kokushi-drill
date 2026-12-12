@@ -93,6 +93,9 @@ td.nm small{color:var(--muted)}
 .vlist li:first-child{border-top:0}
 .vlist small{color:var(--muted)}
 .vlist .unv{color:var(--due);font-weight:700}
+.chk{display:inline-flex;align-items:center;gap:4px;font-size:.95rem;min-height:36px}
+.chk input{width:18px;height:18px}
+.when{font-variant-numeric:tabular-nums}
 .loading{padding:48px 0;text-align:center;color:var(--muted)}
 [hidden]{display:none!important}
 @media (max-width:600px){ th,td{padding:7px 8px} .code .cv{font-size:1.4rem} }
@@ -119,7 +122,7 @@ const bk = () => BOOKS[BOOK];
 const ALPH = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const app = document.getElementById('app');
 const ST = {user:null, info:null, keys:{}, codes:[], members:[], sums:{}, q:'', sort:'sid', err:'', bookErr:'', info2:null, loaded:false, denied:false,
-  sched:{pub:null, data:null, key:null, viewers:[], reqs:[], denied:false, err:''}};
+  sched:{pub:null, data:null, key:null, viewers:[], reqs:[], denied:false, err:'', settings:null, bookings:[], busy:[], bookDenied:false}};
 let FB = null;
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -155,6 +158,14 @@ async function newScheduleKey(){
   return {pkcs8:std64(pkcs8), spki:std64(spki), kid:Array.from(h.slice(0, 8), b => b.toString(16).padStart(2, '0')).join('')};
 }
 const fmtDT = d => (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
+// 予定表の予約：日付は "YYYY-MM-DD"、時間は "HH:MM"（日本時間）
+const WDJ = ['日', '月', '火', '水', '木', '金', '土'];
+const DEF_SET = {days:[1, 2, 3, 4, 5], start:'09:00', end:'17:00', max:120};
+const mdw = iso => { const d = new Date(iso + 'T00:00:00Z'); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + '（' + WDJ[d.getUTCDay()] + '）'; };
+const hm0 = s => String(s || '').replace(/^0(\d)/, '$1');
+const todayISO = () => new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Tokyo', year:'numeric', month:'2-digit', day:'2-digit'}).format(new Date());
+const fmtLen = m => m < 60 ? m + '分' : Math.floor(m / 60) + '時間' + (m % 60 ? (m % 60) + '分' : '');
+const bkWhen = b => mdw(b.date) + ' ' + hm0(b.s) + '–' + hm0(b.e);
 function msg(e, fallback){
   const c = e && e.code;
   if (c === 'permission-denied') return 'このアカウントには先生用の権限がありません。データベースのルール（firestore.rules）に書いたアドレスと、ログインしたアドレスが同じか確かめてください。';
@@ -219,8 +230,9 @@ function scheduleHTML(){
     h += '<p class="state ' + (old ? 'warn' : 'ok') + '"><b>更新</b><span>最終更新 ' + esc(fmtDT(t)) + (old ? '　自動更新が止まっているようです。GitHub の Actions を確かめてください。' : '') +
       (pubKid && D.kid !== pubKid ? '　（鍵が新しくなったので、次の自動更新から見られる人が開けるようになります）' : '') + '</span></p>';
   }
+  h += bookingHTML(S);
   const rq = S.reqs.slice().sort((a, b) => (a.at || 0) - (b.at || 0));
-  h += '<h3 class="sub">申し込み（' + rq.length + '人）</h3>' + (rq.length ? '<ul class="vlist">' + rq.map(r => '<li><span class="grow">' + whoHTML(r) + (r.at ? ' <small>（' + esc(fmtDT(r.at)) + ' 申し込み）</small>' : '') + '</span>' +
+  h += '<h3 class="sub">予定表を見たい人の申し込み（' + rq.length + '人）</h3>' + (rq.length ? '<ul class="vlist">' + rq.map(r => '<li><span class="grow">' + whoHTML(r) + (r.at ? ' <small>（' + esc(fmtDT(r.at)) + ' 申し込み）</small>' : '') + '</span>' +
       '<button type="button" class="btn small primary" data-act="sv-ok" data-uid="' + esc(r.uid) + '">見られるようにする</button><button type="button" class="btn small" data-act="sv-no" data-uid="' + esc(r.uid) + '">断る</button></li>').join('') + '</ul>'
     : '<p class="lede">いまはありません。見てほしい人には、予定表のページを開いて申し込んでもらってください。</p>') +
     '<div class="row"><button type="button" class="btn small" data-act="copy-surl">予定表のアドレスをコピー</button></div>';
@@ -228,6 +240,33 @@ function scheduleHTML(){
   h += '<h3 class="sub">見られる人（' + vs.length + '人）</h3>' + (vs.length ? '<ul class="vlist">' + vs.map(v => '<li><span class="grow">' + whoHTML(v) + '</span><button type="button" class="btn small" data-act="sv-del" data-uid="' + esc(v.uid) + '">外す</button></li>').join('') + '</ul>'
     : '<p class="lede">まだいません。申し込みが来たら、上の「見られるようにする」を押してください。</p>');
   return h + '</section>';
+}
+// 予約：申請（承認待ち）→ 承認すると決まり、時間だけを scheduleBusy に入れて予定表に「予約あり」と出す
+function bookingHTML(S){
+  if (S.bookDenied) return '<h3 class="sub">予約</h3><p class="state warn"><b>まだです</b><span>予約のためのデータベースのルールが、まだ公開されていません。Firestore の「ルール」に新しいルール（firestore.rules）を貼り付けて公開してください。</span></p>';
+  const t = todayISO(), byTime = (a, b) => (a.date + a.s).localeCompare(b.date + b.s);
+  const okAll = S.bookings.filter(b => b.status === 'ok');
+  const clash = b => okAll.some(o => !(o.uid === b.uid && o.id === b.id) && o.date === b.date && o.s < b.e && b.s < o.e);
+  const pend = S.bookings.filter(b => b.status === 'pending' && b.date >= t).sort(byTime);
+  const ok = okAll.filter(b => b.date >= t).sort(byTime);
+  const row = (b, btns) => '<li><span class="grow"><b class="when">' + esc(bkWhen(b)) + '</b>　' + esc(b.name || '（名前なし）') + ' <small>' + esc(b.purpose) + (b.email ? '・' + esc(b.email) : '') + '</small>' +
+    (b.status === 'pending' && clash(b) ? '<br><span class="unv">決まった予約と時間が重なっています</span>' : '') + '</span>' + btns + '</li>';
+  const k = b => esc(b.uid + '/' + b.id);
+  let h = '<h3 class="sub">予約の申請（' + pend.length + '件）</h3>' + (pend.length ? '<ul class="vlist">' + pend.map(b => row(b,
+      '<button type="button" class="btn small primary" data-act="bk-ok" data-k="' + k(b) + '">承認する</button><button type="button" class="btn small" data-act="bk-no" data-k="' + k(b) + '">断る</button>')).join('') + '</ul>'
+    : '<p class="lede">いまはありません。見られる人が予定表のページで空いている時間を押して申し込むと、ここに出ます。</p>');
+  h += '<h3 class="sub">決まった予約（' + ok.length + '件）</h3>' + (ok.length ? '<ul class="vlist">' + ok.map(b => row(b,
+      '<button type="button" class="btn small" data-act="bk-cancel" data-k="' + k(b) + '">取り消す</button>')).join('') + '</ul>'
+    : '<p class="lede">まだありません。</p>');
+  const set = Object.assign({}, DEF_SET, S.settings || {}), times = [];
+  for (let m = 7 * 60; m <= 21 * 60; m += 30) times.push(String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'));
+  const sel = (id, label, cur) => '<select id="' + id + '" aria-label="' + label + '">' + times.map(x => '<option value="' + x + '"' + (x === cur ? ' selected' : '') + '>' + hm0(x) + '</option>').join('') + '</select>';
+  h += '<h3 class="sub">予約を受け付ける曜日と時間</h3><div class="row">' + [1, 2, 3, 4, 5, 6, 0].map(d => '<label class="chk"><input type="checkbox" name="bkday" value="' + d + '"' + (set.days.indexOf(d) >= 0 ? ' checked' : '') + '>' + WDJ[d] + '</label>').join('') + '</div>' +
+    '<div class="row">' + sel('bkstart', '受付の始まり', set.start) + '<span>〜</span>' + sel('bkend', '受付の終わり', set.end) +
+    '<label class="row" style="gap:6px"><span class="lede">1回の長さは最長</span><select id="bkmax" aria-label="1回の予約の最長">' + [60, 90, 120, 180].map(m => '<option value="' + m + '"' + (m === +set.max ? ' selected' : '') + '>' + fmtLen(m) + '</option>').join('') + '</select></label>' +
+    '<button type="button" class="btn small" data-act="bk-save-set">保存</button></div>' +
+    '<p class="lede">申し込む人は、この中の空いている時間から30分きざみで長さを選びます。予定表で「空き」として入れてある予定（終日の予定の多く）は、予約をふさぎません。</p>';
+  return h;
 }
 // 全分野版のアプリ（まとめ v:2）と前の医学系ドリル（v:1）の記録を、いま見ている一覧の形にそろえる
 function view(s){
@@ -295,7 +334,12 @@ function studentsHTML(){
 }
 function render(){
   if (!ST.loaded){ app.innerHTML = head() + '<p class="loading">読み込んでいます…</p>'; return; }
-  app.innerHTML = head() + (ST.err ? '<p class="state ng">' + esc(ST.err) + '</p>' : '') + setupHTML() + codesHTML() + scheduleHTML() + studentsHTML();
+  // 予定表への申請が来ていれば、ページのいちばん上で知らせる
+  const S = ST.sched, t = todayISO();
+  const np = S.bookings.filter(b => b.status === 'pending' && b.date >= t).length, nr = S.reqs.length;
+  const note = np || nr ? '<p class="state warn"><b>予定表</b><span>' + [np ? '予約の申請が ' + np + '件' : '', nr ? '予定表を見たい人の申し込みが ' + nr + '件' : ''].filter(Boolean).join('、') +
+    'あります。下の「予定表」の欄で確かめてください。</span></p>' : '';
+  app.innerHTML = head() + (ST.err ? '<p class="state ng">' + esc(ST.err) + '</p>' : '') + note + setupHTML() + codesHTML() + scheduleHTML() + studentsHTML();
   checkKey();
 }
 async function checkKey(){
@@ -353,7 +397,22 @@ async function loadSched(){
     if (e && e.code === 'permission-denied') S.denied = true;
     else S.err = msg(e, '予定表の設定を読み込めませんでした。');
   }
+  // 予約：受付時間、承認済みの時間、申し込んだ人ごとの申請（予約のルールがまだなら、予約の欄だけ「まだです」にする）
+  S.bookDenied = false; S.settings = null; S.bookings = []; S.busy = [];
+  if (S.denied) return;
+  try {
+    const [set, users, busy] = await Promise.all([fx.getDoc(fx.doc(FB.db, 'schedule', 'settings')), fx.getDocs(fx.collection(FB.db, 'bookingUsers')), fx.getDocs(fx.collection(FB.db, 'scheduleBusy'))]);
+    S.settings = set.exists() ? set.data() : null;
+    S.busy = busy.docs.map(d => Object.assign({id:d.id}, d.data()));
+    const lists = await Promise.all(users.docs.map(u => fx.getDocs(fx.collection(FB.db, 'bookingUsers', u.id, 'bookings')).then(q => q.docs.map(d =>
+      Object.assign({id:d.id, uid:u.id, name:u.data().name || '', email:u.data().email || ''}, d.data(), {at:tsd(d.data().at), decidedAt:tsd(d.data().decidedAt)})))));
+    S.bookings = [].concat(...lists);
+  } catch (e){
+    if (e && e.code === 'permission-denied') S.bookDenied = true;
+    else S.err = msg(e, '予約を読み込めませんでした。');
+  }
 }
+const findBk = el => { const [uid, id] = String(el.getAttribute('data-k')).split('/'); return ST.sched.bookings.find(b => b.uid === uid && b.id === id); };
 function csv(){
   const d = today(), esc2 = v => { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
   const codeL = {}; ST.codes.forEach(c => { codeL[c.id] = c.label || ''; });
@@ -453,6 +512,40 @@ const ACT = {
     if (!await confirmBox((v.name || '') + ' さんを、予定表を見られる人から外します。', '外す')) return;
     try { await fx.deleteDoc(fx.doc(FB.db, 'scheduleViewers', uid)); toast('外しました'); await loadAll(); }
     catch (e){ toast(msg(e, '外せませんでした。')); }
+  },
+  // 予約の承認：先に時間（だれのかは入れない）を scheduleBusy に入れてから、申請を「承認」にする
+  'bk-ok': async el => {
+    const b = findBk(el); if (!b) return;
+    el.disabled = true;
+    try {
+      await fx.setDoc(fx.doc(FB.db, 'scheduleBusy', b.id), {date:b.date, s:b.s, e:b.e, at:fx.serverTimestamp()});
+      await fx.updateDoc(fx.doc(FB.db, 'bookingUsers', b.uid, 'bookings', b.id), {status:'ok', decidedAt:fx.serverTimestamp()});
+      toast((b.name || '') + ' さんの予約（' + bkWhen(b) + '）を承認しました'); await loadAll();
+    } catch (e){ el.disabled = false; toast(msg(e, '承認できませんでした。')); }
+  },
+  'bk-no': async el => {
+    const b = findBk(el); if (!b) return;
+    if (!await confirmBox((b.name || '') + ' さんの予約の申請（' + bkWhen(b) + '）を断ります。', '断る')) return;
+    try { await fx.updateDoc(fx.doc(FB.db, 'bookingUsers', b.uid, 'bookings', b.id), {status:'no', decidedAt:fx.serverTimestamp()}); toast('申請を断りました'); await loadAll(); }
+    catch (e){ toast(msg(e, '断れませんでした。')); }
+  },
+  'bk-cancel': async el => {
+    const b = findBk(el); if (!b) return;
+    if (!await confirmBox((b.name || '') + ' さんの予約（' + bkWhen(b) + '）を取り消します。予定表の「予約あり」も消えます。', '取り消す')) return;
+    try {
+      await fx.deleteDoc(fx.doc(FB.db, 'scheduleBusy', b.id)).catch(() => {});
+      await fx.updateDoc(fx.doc(FB.db, 'bookingUsers', b.uid, 'bookings', b.id), {status:'cancel', decidedAt:fx.serverTimestamp()});
+      toast('予約を取り消しました'); await loadAll();
+    } catch (e){ toast(msg(e, '取り消せませんでした。')); }
+  },
+  'bk-save-set': async el => {
+    const days = Array.from(document.querySelectorAll('input[name="bkday"]:checked'), i => +i.value).sort();
+    const start = document.getElementById('bkstart').value, end = document.getElementById('bkend').value, max = +document.getElementById('bkmax').value;
+    if (!days.length){ toast('曜日を1つ以上選んでください'); return; }
+    if (start >= end){ toast('終わりの時刻は、始まりより後にしてください'); return; }
+    el.disabled = true;
+    try { await fx.setDoc(fx.doc(FB.db, 'schedule', 'settings'), {days, start, end, max, at:fx.serverTimestamp()}); toast('受付の曜日と時間を保存しました'); await loadAll(); }
+    catch (e){ el.disabled = false; toast(msg(e, '保存できませんでした。')); }
   },
   'copy-surl': () => {
     const u = new URL('schedule/', location.href).href;
