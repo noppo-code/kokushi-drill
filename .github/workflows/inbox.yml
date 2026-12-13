@@ -1,0 +1,57 @@
+# 予定表の予約：承認待ちの件数（Firestore の schedule/inbox。名前や用件は入っていない）を、1時間ごとに inbox ブランチの inbox.json に写す。
+# 先生のデイボードを更新する Claude の定期タスクが、確認なしで件数を読めるようにするため（その作業場所からは Firestore を直接読めない）。
+# inbox ブランチは毎回1つのコミットで作り直す（履歴は残さない）。サイト（gh-pages）や国試ドリルには関係しない。
+name: 予約の申請の件数
+
+on:
+  schedule:
+    - cron: '23 * * * *'    # 毎時23分。GitHub の混み具合で遅れることがある
+  workflow_dispatch:        # Actions の画面の「Run workflow」で、今すぐ写す
+
+permissions:
+  contents: write
+
+concurrency:
+  group: booking-inbox
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: 件数を読む
+        run: |
+          python3 - <<'PY'
+          import datetime, json, re, urllib.error, urllib.request
+          cfg = open('js/config.js', encoding='utf-8').read()
+          pid = re.search(r'projectId\s*:\s*["\']([^"\']+)', cfg).group(1)
+          url = 'https://firestore.googleapis.com/v1/projects/' + pid + '/databases/(default)/documents/schedule/inbox'
+          try:
+              with urllib.request.urlopen(url, timeout=20) as r:
+                  doc = json.load(r)
+          except urllib.error.HTTPError as e:
+              if e.code != 404:     # 404 は、まだ一度も申請が来ていないとき
+                  raise
+              doc = {}
+          f = doc.get('fields', {})
+          p = f.get('pending', {})
+          pending = int(p.get('integerValue', p.get('doubleValue', 0)) or 0)
+          last = (f.get('last') or {}).get('timestampValue')
+          checked = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+          with open('/tmp/inbox.json', 'w', encoding='utf-8') as out:
+              json.dump({'pending': pending, 'last': last, 'checked': checked}, out, ensure_ascii=False)
+          print('承認待ち', pending, '件')
+          PY
+      - name: inbox ブランチに置く
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          mkdir /tmp/ib && cd /tmp/ib
+          git init -q -b inbox
+          cp /tmp/inbox.json inbox.json
+          git add inbox.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m '予約の申請の件数'
+          git push -q --force "https://x-access-token:${TOKEN}@github.com/${REPO}.git" inbox
