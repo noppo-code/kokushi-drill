@@ -414,6 +414,13 @@ details.alt summary{cursor:pointer;color:var(--accent);font-weight:700}
 .agbox.first .agl{color:var(--ink)}
 .agbox .btn{align-self:flex-start}
 .agbox.first .cond li{background:var(--surface)}
+.news{font-size:.8rem;color:var(--muted);padding:0 4px;display:flex;flex-direction:column;gap:6px}
+.news h2{font-size:.8rem;font-weight:700;letter-spacing:.08em;margin:0}
+.news ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.news li{display:grid;grid-template-columns:5.6em 1fr;gap:8px;line-height:1.6}
+.news time{font-variant-numeric:tabular-nums}
+.news summary{cursor:pointer;color:var(--accent)}
+.news details ul{margin-top:4px}
 .subh{font-size:.92rem;font-weight:700;margin:14px 0 0}
 .badnote{font-size:.9rem;color:var(--due);background:var(--due-soft);border-radius:8px;padding:8px 12px;margin:0}
 .duenote{font-size:.86rem;color:var(--due);background:var(--due-soft);border-radius:8px;padding:6px 12px;margin:0}
@@ -475,6 +482,18 @@ var AGAIN = [['none','出し直さない'],['end','最後にもう一度'],['unt
    Unless the student chooses otherwise they are not asked again: not at the end of a session, not on a later day,
    not among 「まちがえた問題」. The record still holds the answer as it was given. */
 var BADS = [['off','出し直さない'],['on','出し直す（ほかの問題と同じ）']];
+/* 変更履歴: major changes only, newest first. The first three are shown, the rest is folded. */
+var NEWS = [
+  ['2026/12/16', '不適切問題（正解が1つに決まらなかった問題）は、まちがえても出し直さないようにしました（設定④で変えられます）。最初の画面に「出し直しの設定」を出しました。'],
+  ['2026/12/12', '医学系7分野の第37〜39回に、解説を加えました。第30〜36回の解説も直しました。'],
+  ['2026/12/11', 'インタラクティブ教材（89個）を、アプリの中で開けるようにしました。日をあけた復習の出し方を選べるようにしました（設定⑤）。'],
+  ['2026/12/11', '全分野版を始めました（国家試験・ME2種・模擬試験、16分野。試験は組み合わせて選べます）。']
+];
+function newsHTML(){
+  var li = function(a){ return '<li><time>' + a[0] + '</time><span>' + esc(a[1]) + '</span></li>'; }, top = NEWS.slice(0, 3), rest = NEWS.slice(3);
+  return '<section class="news" aria-label="変更履歴"><h2>変更履歴</h2><ul>' + top.map(li).join('') + '</ul>' +
+    (rest.length ? '<details><summary>前の変更を見る（' + rest.length + '件）</summary><ul>' + rest.map(li).join('') + '</ul></details>' : '') + '</section>';
+}
 function badMode(){ return R.set.bad === 'on' ? 'on' : 'off'; }
 function isBad(id){ var q = Q(id); return !!q && q.am !== 'one'; }
 function skipAgain(id){ return badMode() === 'off' && isBad(id); }
@@ -1157,6 +1176,7 @@ function vSolve(){
   if (!open) h += '<section class="panel"><h2 class="sh">これまでの記録（' + esc(xName()) + '）</h2><div class="tally"><div><b class="num">' + t.done + '<small> / ' + t.n + '</small></b><span>解いた問題</span></div><div><b class="num">' + (t.tries ? pct(t.right, t.tries) + '<small>%</small>' : '–') + '</b><span>正答率</span></div><div><b class="num">' + streak() + '<small>日</small></b><span>連続学習</span></div></div>' +
     '<div class="bar" role="img" aria-label="最後に正解 ' + t.ok + '問、最後に不正解 ' + t.ng + '問、未回答 ' + (t.n - t.done) + '問"><i class="b-ok" style="width:' + (t.ok / t.n * 100) + '%"></i><i class="b-ng" style="width:' + (t.ng / t.n * 100) + '%"></i></div>' +
     '<p class="legend"><span><i style="background:var(--ok)"></i>最後に正解 ' + t.ok + '</span><span><i style="background:var(--ng)"></i>最後に不正解 ' + t.ng + '</span><span><i style="background:var(--line)"></i>まだ ' + (t.n - t.done) + '</span></p></section>';
+  if (!open) h += newsHTML();
   return h;
 }
 function syncPick(){
