@@ -160,7 +160,8 @@ async function newScheduleKey(){
 const fmtDT = d => (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
 // 予定表の予約：日付は "YYYY-MM-DD"、時間は "HH:MM"（日本時間）
 const WDJ = ['日', '月', '火', '水', '木', '金', '土'];
-const DEF_SET = {days:[1, 2, 3, 4, 5], start:'09:00', end:'17:00', max:120};
+const DEF_SET = {days:[1, 2, 3, 4, 5], start:'09:00', end:'17:00', max:120, pre:2, post:1};   // pre・post：実習の前・後に申し込めなくするコマ数
+const komaN = (v, def) => { v = Math.round(+v); return Number.isFinite(v) && v >= 0 ? Math.min(v, 3) : def; };
 const mdw = iso => { const d = new Date(iso + 'T00:00:00Z'); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + '（' + WDJ[d.getUTCDay()] + '）'; };
 const hm0 = s => String(s || '').replace(/^0(\d)/, '$1');
 const todayISO = () => new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Tokyo', year:'numeric', month:'2-digit', day:'2-digit'}).format(new Date());
@@ -261,11 +262,15 @@ function bookingHTML(S){
   const set = Object.assign({}, DEF_SET, S.settings || {}), times = [];
   for (let m = 7 * 60; m <= 21 * 60; m += 30) times.push(String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'));
   const sel = (id, label, cur) => '<select id="' + id + '" aria-label="' + label + '">' + times.map(x => '<option value="' + x + '"' + (x === cur ? ' selected' : '') + '>' + hm0(x) + '</option>').join('') + '</select>';
+  const ksel = (id, label, cur) => '<select id="' + id + '" aria-label="' + label + '">' + [0, 1, 2, 3].map(n => '<option value="' + n + '"' + (n === cur ? ' selected' : '') + '>' + n + 'コマ</option>').join('') + '</select>';
   h += '<h3 class="sub">予約を受け付ける曜日と時間</h3><div class="row">' + [1, 2, 3, 4, 5, 6, 0].map(d => '<label class="chk"><input type="checkbox" name="bkday" value="' + d + '"' + (set.days.indexOf(d) >= 0 ? ' checked' : '') + '>' + WDJ[d] + '</label>').join('') + '</div>' +
     '<div class="row">' + sel('bkstart', '受付の始まり', set.start) + '<span>〜</span>' + sel('bkend', '受付の終わり', set.end) +
-    '<label class="row" style="gap:6px"><span class="lede">1回の長さは最長</span><select id="bkmax" aria-label="1回の予約の最長">' + [60, 90, 120, 180].map(m => '<option value="' + m + '"' + (m === +set.max ? ' selected' : '') + '>' + fmtLen(m) + '</option>').join('') + '</select></label>' +
+    '<label class="row" style="gap:6px"><span class="lede">1回の長さは最長</span><select id="bkmax" aria-label="1回の予約の最長">' + [60, 90, 120, 180].map(m => '<option value="' + m + '"' + (m === +set.max ? ' selected' : '') + '>' + fmtLen(m) + '</option>').join('') + '</select></label></div>' +
+    '<div class="row"><span class="lede">実習の前</span>' + ksel('bkpre', '実習の前に申し込めなくするコマ数', komaN(set.pre, DEF_SET.pre)) +
+    '<span class="lede">と後</span>' + ksel('bkpost', '実習の後に申し込めなくするコマ数', komaN(set.post, DEF_SET.post)) + '<span class="lede">は申し込めなくする</span>' +
     '<button type="button" class="btn small" data-act="bk-save-set">保存</button></div>' +
-    '<p class="lede">申し込む人は、この中の空いている時間から30分きざみで長さを選びます。予定表で「空き」として入れてある予定（終日の予定の多く）は、予約をふさぎません。</p>';
+    '<p class="lede">申し込む人は、この中の空いている時間から30分きざみで長さを選びます。予定表で「空き」として入れてある予定（終日の予定の多く）は、予約をふさぎません。' +
+    '実習（題名が「〜実習」の授業。「実習前教育」「実習報告会」や休講は除く）の日は、前後のコマも申し込めません。コマの間の休み時間や昼休みも含みます。</p>';
   return h;
 }
 // 全分野版のアプリ（まとめ v:2）と前の医学系ドリル（v:1）の記録を、いま見ている一覧の形にそろえる
@@ -548,10 +553,11 @@ const ACT = {
   'bk-save-set': async el => {
     const days = Array.from(document.querySelectorAll('input[name="bkday"]:checked'), i => +i.value).sort();
     const start = document.getElementById('bkstart').value, end = document.getElementById('bkend').value, max = +document.getElementById('bkmax').value;
+    const pre = komaN(document.getElementById('bkpre').value, DEF_SET.pre), post = komaN(document.getElementById('bkpost').value, DEF_SET.post);
     if (!days.length){ toast('曜日を1つ以上選んでください'); return; }
     if (start >= end){ toast('終わりの時刻は、始まりより後にしてください'); return; }
     el.disabled = true;
-    try { await fx.setDoc(fx.doc(FB.db, 'schedule', 'settings'), {days, start, end, max, at:fx.serverTimestamp()}); toast('受付の曜日と時間を保存しました'); await loadAll(); }
+    try { await fx.setDoc(fx.doc(FB.db, 'schedule', 'settings'), {days, start, end, max, pre, post, at:fx.serverTimestamp()}); toast('予約の受け付け方を保存しました'); await loadAll(); }
     catch (e){ el.disabled = false; toast(msg(e, '保存できませんでした。')); }
   },
   'copy-surl': () => {

@@ -132,6 +132,8 @@ h1,h2,p{margin:0}
 .slot{border:1.5px dashed var(--accent);background:var(--surface);color:var(--accent);border-radius:8px;padding:2px 9px;min-height:34px;font-size:.85rem;font-weight:700;font-variant-numeric:tabular-nums}
 .slot:hover{background:var(--accent-soft)}
 .noslot{font-size:.8rem;color:var(--muted)}
+.tent{font-size:.88rem;font-weight:700;color:var(--due);background:var(--due-soft);border-radius:8px;padding:6px 10px}
+.bookbar .tent{flex-basis:100%}
 .it.m{border-left-color:var(--ok)}
 .it.m.p{border-left-color:var(--due);border-left-style:dashed}
 .st{display:inline-block;font-size:.72rem;font-weight:700;border-radius:999px;padding:0 7px;line-height:1.7;white-space:nowrap}
@@ -177,9 +179,15 @@ h1,h2,p{margin:0}
 // 国試ドリルの登録（クラスコード）とは別：見たい人はログインして申し込み（scheduleRequests）、先生が先生用ページで「見られる」にする。
 // 予約：見られる人は空いている時間（schedule/settings の曜日・時間、30分きざみ）を押して申し込む（bookingUsers/<uid>/bookings、承認待ち）。
 // 先生が先生用ページで承認すると決まり、時間だけが scheduleBusy に入って、ほかの人には「予約あり」と出る。
+// 実習の日は、実習の前 pre コマ・後 post コマ（schedule/settings、ふつうは前2・後1）も申し込めない。
 var app = document.getElementById('app');
 var FB = null, USER = null, REQ = null, KEY = null, DATA = null, WEEK = -1;
-var DEF_SET = {days:[1, 2, 3, 4, 5], start:'09:00', end:'17:00', max:120}, STEP = 30;
+var DEF_SET = {days:[1, 2, 3, 4, 5], start:'09:00', end:'17:00', max:120, pre:2, post:1}, STEP = 30;
+// 授業のコマ（1限〜5限）。実習の前後をふさぐときは、コマの間の休み時間や昼休みもまとめてふさぐ
+var KOMA = [['09:00', '10:30'], ['10:40', '12:10'], ['13:00', '14:30'], ['14:40', '16:10'], ['16:20', '17:50']];
+// 実習の授業：題名が「〜実習」で終わるか、あとに回数などが続くもの（「血液浄化療法技術学実習 1回2回」「医用機器安全管理学実習6-7回」）。
+// 「実習前教育」「実習報告会」のように「実習」のあとに言葉が続くものと、「休講」と入っているものは入れない
+var JISSHU = /実習(?=$|[\s0-9A-Za-z第(（])/;
 var SET = DEF_SET, BUSY = [], MINE = [], VIEWER = null, CANBOOK = false, ADMIN = false, BOOK = false, BK = null;
 var WD = ['日', '月', '火', '水', '木', '金', '土'];
 var FBMSG = {
@@ -205,7 +213,7 @@ function fbMsg(e, fallback){ var c = e && e.code; return FBMSG[c] || (fallback +
 function val(id){ var e = document.getElementById(id); return e ? e.value : ''; }
 function setMsg(id, t){ var e = document.getElementById(id); if (e) e.textContent = t; }
 function busy(on){ [].forEach.call(app.querySelectorAll('.gate button'), function(b){ b.disabled = on; }); }
-function toast(msg){ var t = document.getElementById('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function(){ t.hidden = true; }, 2600); }
+function toast(msg, ms){ var t = document.getElementById('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function(){ t.hidden = true; }, ms || 2600); }
 function b64(s){ var bin = atob(s), a = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a; }
 
 /* ---------- dates (always Japan time) ---------- */
@@ -333,18 +341,37 @@ function loadBooking(){
     if (!CANBOOK) BOOK = false;
   });
 }
-// その日のふさがっている時間（分）：予定表の予定（「空き」として入れたものと、終日でも空きのものは除く）、承認済みの予約、自分の申し込み
+// その日のふさがっている時間（分）：予定表の予定（「空き」として入れたものと、終日でも空きのものは除く）と実習の前後、承認済みの予約、自分の申し込み
 function busyOf(d){
   var r = [];
   DATA.items.forEach(function(it){
     if (it.d !== d || it.f) return;
-    r.push(it.a ? [0, 1440] : [it.s ? toMin(it.s) : 0, it.e ? toMin(it.e) : 1440]);
+    var s = it.s ? toMin(it.s) : 0, e = it.e ? toMin(it.e) : 1440;
+    r.push(it.a ? [0, 1440] : [s, e]);
+    if (isJisshu(it)) r.push(jisshuPad(s, e));
   });
   BUSY.forEach(function(b){ if (b.date === d) r.push([toMin(b.s), toMin(b.e)]); });
   MINE.forEach(function(b){ if (b.date === d && (b.status === 'pending' || b.status === 'ok')) r.push([toMin(b.s), toMin(b.e)]); });
   return r;
 }
 function freeAt(r, a, b){ for (var i = 0; i < r.length; i++) if (r[i][0] < b && a < r[i][1]) return false; return true; }
+function komaN(v, def){ v = Math.round(+v); return isFinite(v) && v >= 0 ? Math.min(v, 3) : def; }
+function isJisshu(it){ return it.k === 'w' && !it.a && !!it.s && JISSHU.test(it.t) && it.t.indexOf('休講') < 0; }
+// 実習（s〜e 分）を、前 pre コマの始まりから後 post コマの終わりまで広げる
+function jisshuPad(s, e){
+  var K = KOMA.map(function(k){ return [toMin(k[0]), toMin(k[1])]; }), n = K.length, i = 0, j = n - 1;
+  var pre = komaN(SET.pre, DEF_SET.pre), post = komaN(SET.post, DEF_SET.post);
+  while (i < n && K[i][1] <= s) i++;      // 実習より前に終わるコマは 0〜i-1
+  while (j >= 0 && K[j][0] >= e) j--;     // 実習より後に始まるコマは j+1〜
+  return [pre ? Math.min(s, K[Math.max(0, i - pre)][0]) : s, post ? Math.max(e, K[Math.min(n - 1, j + post)][1]) : e];
+}
+// 予約の案内に添える一言（例「実習の前2コマと後1コマは申し込めません。」）
+function padNote(){
+  var a = komaN(SET.pre, DEF_SET.pre), b = komaN(SET.post, DEF_SET.post);
+  if (!a && !b) return '';
+  return '実習の' + (a ? '前' + a + 'コマ' : '') + (a && b ? 'と' : '') + (b ? '後' + b + 'コマ' : '') + 'は申し込めません。';
+}
+var TENT = '<p class="tent">いまは暫定版です。予約を申し込んだら、松井にメールでも知らせてください。</p>';
 // 申し込める30分の枠の始まり（分）。受付しない日は null
 function slotsOf(d){
   var today = todayJST();
@@ -390,8 +417,8 @@ function render(){
   if (age > 36 * 3600 * 1000) h += '<p class="stale">自動更新が止まっているようです。そのあとに入った予定は載っていないかもしれません。</p>';
   h += resultHTML();
   if (CANBOOK) h += BOOK
-    ? '<div class="bookbar on" role="status"><span>点線の枠（空いている時間）を押すと、その時間から申し込めます。松井が承認すると予約が決まります。</span><button type="button" class="btn small" data-act="book-mode">申し込みをやめる</button></div>'
-    : '<div class="bookbar"><span>空いている時間に、松井との予約を申し込めます（' + esc(SET.days.slice().sort(function(a, b){ return ((a + 6) % 7) - ((b + 6) % 7); }).map(function(x){ return WD[x]; }).join('・')) + ' ' + esc(hm(SET.start)) + '〜' + esc(hm(SET.end)) + '）。</span><button type="button" class="btn primary small" data-act="book-mode">予約を申し込む</button></div>';
+    ? '<div class="bookbar on" role="status"><span>点線の枠（空いている時間）を押すと、その時間から申し込めます。' + esc(padNote()) + '松井が承認すると予約が決まります。</span><button type="button" class="btn small" data-act="book-mode">申し込みをやめる</button>' + TENT + '</div>'
+    : '<div class="bookbar"><span>空いている時間に、松井との予約を申し込めます（' + esc(SET.days.slice().sort(function(a, b){ return ((a + 6) % 7) - ((b + 6) % 7); }).map(function(x){ return WD[x]; }).join('・')) + ' ' + esc(hm(SET.start)) + '〜' + esc(hm(SET.end)) + '）。' + esc(padNote()) + '</span><button type="button" class="btn primary small" data-act="book-mode">予約を申し込む</button>' + TENT + '</div>';
   else if (ADMIN) h += '<p class="lede">先生として開いています。予約の申請は、先生用ページで承認します。</p>';
   h += '<div class="weeks" role="group" aria-label="週の切り替え">' + weeks.map(function(w, i){
     var label = w === thisMon ? '今週' : w === addDays(thisMon, 7) ? '来週' : w === addDays(thisMon, -7) ? '先週' : md(w) + '〜';
@@ -476,7 +503,8 @@ function openBooking(d, m){
     '<div class="field"><label for="bkname">名前</label><input id="bkname" maxlength="40" autocomplete="name" value="' + esc(VIEWER && VIEWER.name) + '"></div>' +
     '<p class="err" id="bkerr" role="alert"></p>' +
     '<div class="navrow"><button type="button" class="btn" data-act="bk-close">やめる</button><button type="button" class="btn primary" data-act="bk-send">申し込む</button></div>' +
-    '<p class="lede">申し込んだだけでは、予約はまだ決まりません。松井が承認すると決まります。</p>');
+    '<p class="lede">申し込んだだけでは、予約はまだ決まりません。松井が承認すると決まります。</p>' +
+    '<p class="tent">いまは暫定版のため、申し込んだら松井にメールでも知らせてください。</p>');
   var t = document.getElementById('bkpurpose'); if (t) t.focus();
 }
 // 承認待ちの件数（schedule/inbox、名前や用件は入れない）を1つ増やす。デイボードの毎朝の確認がこれを読む。
@@ -505,7 +533,7 @@ function sendBooking(el){
     MINE.push({id:id, date:d, s:s, e:e, purpose:purpose, status:'pending'});
     if (VIEWER) VIEWER.name = name;
     bumpInbox();
-    closeModal(); BOOK = false; render(); toast('申し込みました。松井が承認すると予約が決まります');
+    closeModal(); BOOK = false; render(); toast('申し込みました。松井にメールでも知らせてください', 6000);
   }, function(err){
     el.disabled = false; el.textContent = '申し込む';
     setMsg('bkerr', fbMsg(err, '申し込めませんでした。'));
